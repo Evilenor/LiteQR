@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LiteQR</string>
+    <string name="tile_label">LiteQR</string>
+    <string name="point_at_code">دوربین را روی کد QR بگیرید</string>
+    <string name="need_camera">برای اسکن به دسترسی دوربین نیاز است</string>
+    <string name="camera_error">دوربین باز نشد</string>
+    <string name="flash_on">فلش: روشن</string>
+    <string name="flash_off">فلش: خاموش</string>
+    <string name="quick_expand">▲ سریع</string>
+    <string name="quick_collapse">▼ سریع</string>
+    <string name="create">ساخت QR</string>
+    <string name="history">تاریخچه</string>
+    <string name="copy_last">کپی آخری</string>
+    <string name="clear_history">پاک کردن تاریخچه</string>
+    <string name="open_settings">تنظیمات برنامه</string>
+    <string name="result_url">لینک پیدا شد</string>
+    <string name="result_wifi">وای‌فای پیدا شد</string>
+    <string name="result_tel">شماره پیدا شد</string>
+    <string name="result_mail">ایمیل پیدا شد</string>
+    <string name="result_text">کد پیدا شد</string>
+    <string name="copy">کپی</string>
+    <string name="close">بستن</string>
+    <string name="open">باز کردن</string>
+    <string name="cannot_open">نمی‌توان باز کرد</string>
+    <string name="copied">کپی شد</string>
+    <string name="history_empty">هنوز تاریخچه‌ای نیست</string>
+    <string name="history_cleared">تاریخچه پاک شد</string>
+    <string name="enter_text">اول یک متن بنویسید</string>
+    <string name="generate_failed">ساخت کد QR ممکن نشد</string>
+    <string name="saved">در Pictures / LiteQR ذخیره شد</string>
+    <string name="save_failed">ذخیره نشد</string>
+    <string name="share">اشتراک‌گذاری</string>
+    <string name="save">ذخیره</string>
+    <string name="generate">ساختن</string>
+    <string name="create_title">ساخت کد QR</string>
+    <string name="create_hint">متن، لینک یا شماره…</string>
+    <string name="history_title">تاریخچه</string>
+    <string name="clear_all">پاک کردن همه</string>
+</resources>
