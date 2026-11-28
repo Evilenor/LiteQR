@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Evilenor. All rights reserved. See LICENSE.
 name: Create release tag
 
 # Helper: create and push a v* tag from the Actions tab (workflow_dispatch),
