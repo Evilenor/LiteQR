@@ -37,4 +37,49 @@
     <string name="create_hint">Text, link or phone number…</string>
     <string name="history_title">History</string>
     <string name="clear_all">Clear all</string>
+    <string name="gallery">Scan image</string>
+    <string name="no_code_in_image">No QR code in this image</string>
+    <string name="image_error">Could not read this image</string>
+    <string name="wifi_connect">Connect</string>
+    <string name="wifi_suggested">Wi-Fi suggestion added — connect from the system notification</string>
+    <string name="wifi_failed">Could not add the Wi-Fi network</string>
+    <string name="result_contact">Contact found</string>
+    <string name="add_contact">Add contact</string>
+    <string name="cannot_add_contact">Could not open the contact editor</string>
+    <string name="create_hint_url">https://example.com</string>
+    <string name="create_hint_tel">Phone number</string>
+    <string name="create_hint_mail">name@example.com</string>
+    <string name="wifi_ssid_hint">Network name (SSID)</string>
+    <string name="wifi_password_hint">Password (leave empty for an open network)</string>
+    <string name="contact_name_hint">Name</string>
+    <string name="contact_phone_hint">Phone</string>
+    <string name="contact_email_hint">Email</string>
+    <string name="geo_lat_hint">Latitude</string>
+    <string name="geo_lng_hint">Longitude</string>
+    <string name="check_update">Check for updates</string>
+    <string name="donate_button">Donate ♥</string>
+    <string name="update_available">Update available · v%1$s</string>
+    <string name="update">Update</string>
+    <string name="update_install">Install</string>
+    <string name="update_downloading">Downloading update… %1$d%%</string>
+    <string name="update_ready">v%1$s is ready to install</string>
+    <string name="update_up_to_date">You are up to date (v%1$s)</string>
+    <string name="update_check_failed">Could not check for updates</string>
+    <string name="update_failed">Update download failed</string>
+    <string name="update_allow">Allow installs from this app, then come back and the install continues</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="whats_new">What\'s new in v%1$s</string>
+    <string name="ok">OK</string>
+    <string name="donate_title">Support LiteQR</string>
+    <string name="donate_sub">Free, ad-free and tiny. A donation keeps it that way.</string>
+    <string name="about_footer">LiteQR v%1$s · © 2026 Evilenor</string>
+    <string-array name="create_types">
+        <item>Text</item>
+        <item>Link</item>
+        <item>Wi-Fi</item>
+        <item>Phone</item>
+        <item>Email</item>
+        <item>Contact</item>
+        <item>Location</item>
+    </string-array>
 </resources>
