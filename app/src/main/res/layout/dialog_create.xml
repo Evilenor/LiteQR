@@ -5,15 +5,98 @@
     android:orientation="vertical"
     android:padding="16dp">
 
+    <Spinner
+        android:id="@+id/create_type"
+        android:layout_width="match_parent"
+        android:layout_height="48dp" />
+
     <EditText
         android:id="@+id/create_input"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:hint="@string/create_hint"
         android:inputType="textMultiLine"
         android:minLines="2"
         android:textColor="@color/white"
         android:textColorHint="@color/text_secondary" />
+
+    <EditText
+        android:id="@+id/create_wifi_ssid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="@string/wifi_ssid_hint"
+        android:inputType="text"
+        android:textColor="@color/white"
+        android:textColorHint="@color/text_secondary"
+        android:visibility="gone" />
+
+    <EditText
+        android:id="@+id/create_wifi_password"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="@string/wifi_password_hint"
+        android:inputType="textPassword"
+        android:textColor="@color/white"
+        android:textColorHint="@color/text_secondary"
+        android:visibility="gone" />
+
+    <EditText
+        android:id="@+id/create_contact_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="@string/contact_name_hint"
+        android:inputType="textPersonName"
+        android:textColor="@color/white"
+        android:textColorHint="@color/text_secondary"
+        android:visibility="gone" />
+
+    <EditText
+        android:id="@+id/create_contact_phone"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="@string/contact_phone_hint"
+        android:inputType="phone"
+        android:textColor="@color/white"
+        android:textColorHint="@color/text_secondary"
+        android:visibility="gone" />
+
+    <EditText
+        android:id="@+id/create_contact_email"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="@string/contact_email_hint"
+        android:inputType="textEmailAddress"
+        android:textColor="@color/white"
+        android:textColorHint="@color/text_secondary"
+        android:visibility="gone" />
+
+    <EditText
+        android:id="@+id/create_geo_lat"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="@string/geo_lat_hint"
+        android:inputType="numberDecimal|numberSigned"
+        android:textColor="@color/white"
+        android:textColorHint="@color/text_secondary"
+        android:visibility="gone" />
+
+    <EditText
+        android:id="@+id/create_geo_lng"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="@string/geo_lng_hint"
+        android:inputType="numberDecimal|numberSigned"
+        android:textColor="@color/white"
+        android:textColorHint="@color/text_secondary"
+        android:visibility="gone" />
 
     <Button
         android:id="@+id/generate_btn"
