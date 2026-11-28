@@ -1,6 +1,8 @@
 package com.evilenor.qr
 
+import android.annotation.SuppressLint
 import android.annotation.TargetApi
+import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.TileService
@@ -12,6 +14,7 @@ import android.service.quicksettings.TileService
  */
 @TargetApi(Build.VERSION_CODES.N)
 class QrTileService : TileService() {
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         super.onClick()
         val intent = Intent(this, MainActivity::class.java).apply {
@@ -19,7 +22,13 @@ class QrTileService : TileService() {
             putExtra("from_tile", true)
         }
         try {
-            startActivityAndCollapse(intent)
+            if (Build.VERSION.SDK_INT >= 34) {
+                val pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+                startActivityAndCollapse(pi)
+            } else {
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(intent)
+            }
         } catch (_: Exception) {
             startActivity(intent)
         }
