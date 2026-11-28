@@ -37,4 +37,49 @@
     <string name="create_hint">متن، لینک یا شماره…</string>
     <string name="history_title">تاریخچه</string>
     <string name="clear_all">پاک کردن همه</string>
+    <string name="gallery">اسکن عکس</string>
+    <string name="no_code_in_image">در این عکس کد QR نیست</string>
+    <string name="image_error">این عکس خوانده نشد</string>
+    <string name="wifi_connect">اتصال</string>
+    <string name="wifi_suggested">پیشنهاد وای‌فای اضافه شد — از اعلان سیستم وصل شوید</string>
+    <string name="wifi_failed">افزودن وای‌فای ممکن نشد</string>
+    <string name="result_contact">مخاطب پیدا شد</string>
+    <string name="add_contact">افزودن مخاطب</string>
+    <string name="cannot_add_contact">دفترچه مخاطب باز نشد</string>
+    <string name="create_hint_url">https://example.com</string>
+    <string name="create_hint_tel">شماره تلفن</string>
+    <string name="create_hint_mail">name@example.com</string>
+    <string name="wifi_ssid_hint">نام شبکه (SSID)</string>
+    <string name="wifi_password_hint">رمز عبور (برای شبکه باز خالی بگذارید)</string>
+    <string name="contact_name_hint">نام</string>
+    <string name="contact_phone_hint">تلفن</string>
+    <string name="contact_email_hint">ایمیل</string>
+    <string name="geo_lat_hint">عرض جغرافیایی</string>
+    <string name="geo_lng_hint">طول جغرافیایی</string>
+    <string name="check_update">بررسی بروزرسانی</string>
+    <string name="donate_button">حمایت ♥</string>
+    <string name="update_available">بروزرسانی جدید · نسخه %1$s</string>
+    <string name="update">بروزرسانی</string>
+    <string name="update_install">نصب</string>
+    <string name="update_downloading">در حال دانلود بروزرسانی… %1$d%%</string>
+    <string name="update_ready">نسخه %1$s آماده نصب است</string>
+    <string name="update_up_to_date">برنامه شما به‌روز است (نسخه %1$s)</string>
+    <string name="update_check_failed">بررسی بروزرسانی ممکن نشد</string>
+    <string name="update_failed">دانلود بروزرسانی ناموفق بود</string>
+    <string name="update_allow">اجازه نصب از این برنامه را بدهید و برگردید؛ نصب ادامه پیدا می‌کند</string>
+    <string name="update_cancel">لغو</string>
+    <string name="whats_new">تازه‌های نسخه %1$s</string>
+    <string name="ok">باشه</string>
+    <string name="donate_title">حمایت از LiteQR</string>
+    <string name="donate_sub">رایگان، بدون تبلیغ و سبک است. حمایت شما آن را همین‌طور نگه می‌دارد.</string>
+    <string name="about_footer">LiteQR نسخه %1$s · © 2026 Evilenor</string>
+    <string-array name="create_types">
+        <item>متن</item>
+        <item>لینک</item>
+        <item>وای‌فای</item>
+        <item>تلفن</item>
+        <item>ایمیل</item>
+        <item>مخاطب</item>
+        <item>موقعیت</item>
+    </string-array>
 </resources>
