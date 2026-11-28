@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Evilenor. All rights reserved. See LICENSE.
 package com.evilenor.qr
 
 import android.graphics.Bitmap
@@ -9,6 +10,7 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import java.nio.ByteBuffer
 import java.util.EnumMap
@@ -59,6 +61,24 @@ object QrCodec {
         }
     }
 
+    /** Decode a QR code from a still image (e.g. picked from the gallery). */
+    fun decodeBitmap(bmp: Bitmap): String? {
+        return try {
+            val w = bmp.width
+            val h = bmp.height
+            val pixels = IntArray(w * h)
+            bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+            val source = RGBLuminanceSource(w, h, pixels)
+            val bitmap = BinaryBitmap(HybridBinarizer(source))
+            val hints = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java)
+            hints[DecodeHintType.TRY_HARDER] = true
+            hints[DecodeHintType.POSSIBLE_FORMATS] = listOf(BarcodeFormat.QR_CODE)
+            MultiFormatReader().apply { setHints(hints) }.decode(bitmap).text
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** Encode text as a black-on-white QR bitmap. White border included (quiet zone). */
     fun encode(text: String, sizePx: Int): Bitmap? {
         return try {
@@ -68,11 +88,13 @@ object QrCodec {
             hints[EncodeHintType.CHARACTER_SET] = "UTF-8"
             val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
             val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val pixels = IntArray(sizePx * sizePx)
             for (y in 0 until sizePx) {
                 for (x in 0 until sizePx) {
-                    bmp.setPixel(x, y, if (matrix.get(x, y)) -0x1000000 else -0x1)
+                    pixels[y * sizePx + x] = if (matrix.get(x, y)) -0x1000000 else -0x1
                 }
             }
+            bmp.setPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
             bmp
         } catch (_: Exception) {
             null

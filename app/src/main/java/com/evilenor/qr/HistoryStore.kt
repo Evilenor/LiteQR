@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Evilenor. All rights reserved. See LICENSE.
 package com.evilenor.qr
 
 import android.content.Context
@@ -17,6 +18,7 @@ object HistoryStore {
         text.startsWith("tel:", true) -> "tel"
         text.startsWith("mailto:", true) -> "mail"
         text.startsWith("geo:", true) -> "geo"
+        text.startsWith("BEGIN:VCARD", true) -> "contact"
         else -> "text"
     }
 
