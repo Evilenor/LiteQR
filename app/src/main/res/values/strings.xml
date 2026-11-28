@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LiteQR</string>
+    <string name="tile_label">LiteQR</string>
+    <string name="point_at_code">Point at a QR code</string>
+    <string name="need_camera">Camera permission is needed to scan</string>
+    <string name="camera_error">Camera could not be opened</string>
+    <string name="flash_on">Flash: on</string>
+    <string name="flash_off">Flash: off</string>
+    <string name="quick_expand">▲ Quick</string>
+    <string name="quick_collapse">▼ Quick</string>
+    <string name="create">Create QR</string>
+    <string name="history">History</string>
+    <string name="copy_last">Copy last</string>
+    <string name="clear_history">Clear history</string>
+    <string name="open_settings">App settings</string>
+    <string name="result_url">Link found</string>
+    <string name="result_wifi">Wi-Fi found</string>
+    <string name="result_tel">Phone found</string>
+    <string name="result_mail">Email found</string>
+    <string name="result_text">Code found</string>
+    <string name="copy">Copy</string>
+    <string name="close">Close</string>
+    <string name="open">Open</string>
+    <string name="cannot_open">Cannot open this</string>
+    <string name="copied">Copied</string>
+    <string name="history_empty">No history yet</string>
+    <string name="history_cleared">History cleared</string>
+    <string name="enter_text">Enter some text first</string>
+    <string name="generate_failed">Could not make the QR code</string>
+    <string name="saved">Saved to Pictures / LiteQR</string>
+    <string name="save_failed">Could not save</string>
+    <string name="share">Share</string>
+    <string name="save">Save</string>
+    <string name="generate">Generate</string>
+    <string name="create_title">Create a QR code</string>
+    <string name="create_hint">Text, link or phone number…</string>
+    <string name="history_title">History</string>
+    <string name="clear_all">Clear all</string>
+</resources>
