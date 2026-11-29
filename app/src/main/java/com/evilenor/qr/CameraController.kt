@@ -291,7 +291,9 @@ class CameraController(
         try {
             if (g != generation || paused) return
             val now = SystemClock.elapsedRealtime()
-            if (now - lastDecodeAt < 120) return
+            // Back off on slow phones: wait at least twice as long as the last decode took (120 to 450 ms).
+            val gap = (decoder.lastMs * 2).coerceIn(120L, 450L)
+            if (now - lastDecodeAt < gap) return
             lastDecodeAt = now
             val text = decoder.decode(image) ?: return
             if (g == generation && !paused) {

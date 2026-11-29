@@ -1,5 +1,11 @@
 # LiteQR Changelog
 
+## 1.3.0 - 2026-11-29
+- Barcode support: EAN-13/8, UPC-A/E, Code 128, Code 39, ITF, Codabar, Data Matrix and Aztec, from camera and gallery, including sideways barcodes. Product barcodes get a Search-the-web action.
+- Lighter per-frame decoding with adaptive back-off for modest phones.
+- Heart (support) button on the scanner screen.
+- APK about 175 KB. 16 unit tests.
+
 ## 1.2.0 - 2026-11-29
 - Crash fixes (camera threading, double camera open, camera leak on pause, dialog on closing activity, huge gallery photos) and a rewritten, safer camera layer with per-device resolution and correct preview aspect ratio.
 - Minimal redesign: icon top bar, framed scanner, 3 main actions, result sheet with a clear main action, full-screen Create QR with live preview, History screen.

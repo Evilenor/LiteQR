@@ -148,6 +148,7 @@ class MainActivity : Activity() {
             updateFlashIcon()
         }
         findViewById<View>(R.id.menu_btn).setOnClickListener { showMenu(it) }
+        findViewById<View>(R.id.donate_btn).setOnClickListener { openDonate() }
         findViewById<View>(R.id.btn_gallery).setOnClickListener { pickImage() }
         findViewById<View>(R.id.btn_create).setOnClickListener { startActivity(Intent(this, CreateActivity::class.java)) }
         findViewById<View>(R.id.btn_history).setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }

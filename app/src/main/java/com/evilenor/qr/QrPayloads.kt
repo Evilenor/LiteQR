@@ -19,6 +19,7 @@ object QrPayloads {
     const val KIND_SMS = "sms"
     const val KIND_GEO = "geo"
     const val KIND_CONTACT = "contact"
+    const val KIND_PRODUCT = "product"
     const val KIND_TEXT = "text"
 
     fun kindOf(text: String): String {
@@ -31,8 +32,21 @@ object QrPayloads {
             t.startsWith("sms:", true) || t.startsWith("smsto:", true) || t.startsWith("mms:", true) || t.startsWith("mmsto:", true) -> KIND_SMS
             t.startsWith("geo:", true) -> KIND_GEO
             t.startsWith("BEGIN:VCARD", true) -> KIND_CONTACT
+            isGtin(t.trim()) -> KIND_PRODUCT
             else -> KIND_TEXT
         }
+    }
+
+    /** True for a retail barcode number (GTIN-8/12/13/14) whose check digit is correct. */
+    fun isGtin(s: String): Boolean {
+        if (s.length != 8 && s.length != 12 && s.length != 13 && s.length != 14) return false
+        var sum = 0
+        for (i in s.indices) {
+            val d = s[i] - '0'
+            if (d < 0 || d > 9) return false
+            if (i < s.length - 1) sum += d * (if ((s.length - 1 - i) % 2 == 1) 3 else 1)
+        }
+        return (10 - sum % 10) % 10 == s[s.length - 1] - '0'
     }
 
     // ---- links ----

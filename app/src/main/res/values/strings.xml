@@ -4,7 +4,7 @@
     <string name="tile_label">LiteQR</string>
 
     <!-- Scanner -->
-    <string name="point_at_code">Point the camera at a QR code</string>
+    <string name="point_at_code">Point the camera at a QR code or barcode</string>
     <string name="reading_image">Reading image…</string>
     <string name="need_camera">Camera access is needed to scan. Tap to allow.</string>
     <string name="need_camera_settings">Camera access is blocked. Tap to open settings.</string>
@@ -114,6 +114,10 @@
     <string name="gallery">Gallery</string>
     <string name="allow_camera">Allow camera</string>
     <string name="retry">Try again</string>
+
+    <string name="kind_product">Product barcode</string>
+    <string name="act_search_web">Search the web</string>
+    <string name="cd_donate">Support LiteQR</string>
 
     <string-array name="create_types">
         <item>Text</item>

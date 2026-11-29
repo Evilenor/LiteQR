@@ -103,6 +103,13 @@ object ResultSheet {
                 primary = Act(R.string.act_open_map) { launch(a, Intent(Intent.ACTION_VIEW, Uri.parse(text))) }
                 secondary = listOf(Act(R.string.copy) { copyText(a, shown) }, share)
             }
+            QrPayloads.KIND_PRODUCT -> {
+                kindView.setText(R.string.kind_product)
+                primary = Act(R.string.act_search_web) {
+                    launch(a, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(text))))
+                }
+                secondary = listOf(copy, share)
+            }
             QrPayloads.KIND_CONTACT -> {
                 kindView.setText(R.string.kind_contact)
                 val c = QrPayloads.parseVCard(text)

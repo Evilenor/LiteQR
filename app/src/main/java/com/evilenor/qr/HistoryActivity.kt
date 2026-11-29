@@ -56,6 +56,7 @@ class HistoryActivity : Activity() {
         QrPayloads.KIND_SMS -> R.string.kind_sms
         QrPayloads.KIND_GEO -> R.string.kind_location
         QrPayloads.KIND_CONTACT -> R.string.kind_contact
+        QrPayloads.KIND_PRODUCT -> R.string.kind_product
         else -> R.string.kind_text
     }
 

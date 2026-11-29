@@ -7,15 +7,16 @@
 
 [![Release](https://img.shields.io/github/v/release/Evilenor/LiteQR?style=flat-square&color=4F8EF7)](https://github.com/Evilenor/LiteQR/releases/latest)
 [![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#نیازمندی‌ها)
-[![APK size](https://img.shields.io/badge/APK-~130%20KB-informational?style=flat-square)](#چرا-liteqr)
+[![APK size](https://img.shields.io/badge/APK-~175%20KB-informational?style=flat-square)](#چرا-liteqr)
 [![Build](https://img.shields.io/github/actions/workflow/status/Evilenor/LiteQR/build-apk.yml?style=flat-square&label=build)](https://github.com/Evilenor/LiteQR/actions)
 [![License](https://img.shields.io/badge/license-proprietary-lightgrey?style=flat-square)](LICENSE)
 
 [**دانلود آخرین APK**](https://github.com/Evilenor/LiteQR/releases/latest) · [English](README.md) · [تغییرات](CHANGELOG.md) · [امنیت](docs/SECURITY.md)
 
-<img src="docs/screenshots/result.png" width="230" alt="نتیجه‌ی اسکن">&nbsp;
-<img src="docs/screenshots/create.png" width="230" alt="ساخت QR با پیش‌نمایش زنده">&nbsp;
-<img src="docs/screenshots/history.png" width="230" alt="تاریخچه‌ی اسکن">
+<img src="docs/screenshots/result.png" width="200" alt="نتیجه‌ی اسکن">&nbsp;
+<img src="docs/screenshots/barcode.png" width="200" alt="نتیجه‌ی بارکد کالا">&nbsp;
+<img src="docs/screenshots/create.png" width="200" alt="ساخت QR با پیش‌نمایش زنده">&nbsp;
+<img src="docs/screenshots/history.png" width="200" alt="تاریخچه‌ی اسکن">
 
 </div>
 
@@ -28,8 +29,10 @@
 **اسکن**
 - مستقیم روی اسکنر باز می‌شود. پیش‌نمایش Camera2 با نسبت تصویر درست (بدون کشیدگی) روی همه‌ی گوشی‌ها.
 - QR معمولی و وارونه (روشن روی تیره) را می‌خواند. زوم با دو انگشت، دکمه‌ی چراغ‌قوه (فقط روی گوشی‌هایی که فلش دارند).
+- بارکدهای رایج را هم می‌خواند: EAN-13، EAN-8، UPC-A، UPC-E، Code 128، Code 39، ITF، Codabar، Data Matrix و Aztec. بارکد افقی یا عمودی هر دو خوانده می‌شود.
 - اسکن از عکس گالری، حتی عکس‌های خیلی بزرگ.
-- لینک، وای‌فای، شماره تلفن، ایمیل، پیامک، مکان، مخاطب (vCard) و متن ساده را تشخیص می‌دهد.
+- لینک، وای‌فای، شماره تلفن، ایمیل، پیامک، مکان، مخاطب (vCard)، بارکد کالا (با دکمه‌ی جستجو در وب) و متن ساده را تشخیص می‌دهد.
+- برای گوشی‌های معمولی بهینه شده: روی هر فریم یک بررسی سبک، بررسی‌های سنگین‌تر پخش‌شده در طول زمان، و اگر گوشی کند باشد خودکار سرعت را کم می‌کند.
 - برای هر نوع یک دکمه‌ی اصلی واضح: **باز کردن لینک**، **اتصال**، **تماس**، **ارسال ایمیل**، **باز کردن در نقشه**، **افزودن مخاطب**. کپی و اشتراک‌گذاری همیشه یک ضربه فاصله دارند.
 - ایمنی: لینک‌های رمزنگاری‌نشده (`http`) و لینک‌های مشکوک قبل از باز شدن هشدار می‌دهند.
 - متنی که از برنامه‌های دیگر به LiteQR فرستاده شود، نتیجه‌اش را نشان می‌دهد، حتی اگر برنامه از قبل باز باشد.
@@ -42,6 +45,7 @@
 - ۲۰۰ اسکن آخر، فقط روی گوشی. حذف تکی همراه با برگرداندن، یا پاک‌کردن همه. از منو قابل خاموش‌کردن است.
 
 **همه‌جا در دسترس**
+- دکمه‌ی قلب روی صفحه‌ی اسکنر، صفحه‌ی حمایت را باز می‌کند (در منو هم هست).
 - تایل تنظیمات سریع (اندروید ۷ به بالا): نوار بالا را پایین بکشید و LiteQR را بزنید.
 - طراحی تمام‌صفحه که با نوار وضعیت، نوار ناوبری و کیبورد هماهنگ است. تم تیره، رابط انگلیسی و فارسی (راست‌به‌چپ).
 - به‌روزرسانی داخلی (از GitHub Releases؛ قبل از نصب حجم، SHA-256 و هویت بسته را بررسی می‌کند).
@@ -50,7 +54,7 @@
 
 | | |
 |---|---|
-| **کوچک** | حدود ۱۳۰ کیلوبایت APK ریلیز. فقط یک وابستگی: [ZXing core](https://github.com/zxing/zxing) نسخه‌ی ۳.۵.۳ (جاوای خالص، بدون کد نیتیو). |
+| **کوچک** | حدود ۱۷۵ کیلوبایت APK ریلیز. فقط یک وابستگی: [ZXing core](https://github.com/zxing/zxing) نسخه‌ی ۳.۵.۳ (جاوای خالص، بدون کد نیتیو). |
 | **خصوصی** | بدون حساب، آنالیتیکس، تبلیغ و سینک. اسکن، ساخت و تاریخچه هرگز از شبکه استفاده نمی‌کنند. |
 | **بدون وابستگی اضافه** | بدون ML Kit، CameraX، Play Services و Compose. کوچک‌شده با R8. |
 | **پایدار** | مدیریت امن وضعیت دوربین (بدون باز شدن دوباره، بدون نشت هنگام pause)، انتخاب رزولوشن برای هر گوشی، تست یونیت برای تجزیه‌ی محتوا. |

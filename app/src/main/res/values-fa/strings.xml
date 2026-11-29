@@ -4,7 +4,7 @@
     <string name="tile_label">LiteQR</string>
 
     <!-- Scanner -->
-    <string name="point_at_code">دوربین را روی کد QR بگیرید</string>
+    <string name="point_at_code">دوربین را روی کد QR یا بارکد بگیرید</string>
     <string name="reading_image">در حال خواندن تصویر…</string>
     <string name="need_camera">برای اسکن به دسترسی دوربین نیاز است. برای اجازه دادن لمس کنید.</string>
     <string name="need_camera_settings">دسترسی دوربین مسدود است. برای باز کردن تنظیمات لمس کنید.</string>
@@ -124,4 +124,7 @@
         <item>مخاطب</item>
         <item>موقعیت</item>
     </string-array>
+    <string name="kind_product">بارکد کالا</string>
+    <string name="act_search_web">جستجو در وب</string>
+    <string name="cd_donate">حمایت از LiteQR</string>
 </resources>

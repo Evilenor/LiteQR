@@ -7,15 +7,16 @@ Fast. Tiny. Private.
 
 [![Release](https://img.shields.io/github/v/release/Evilenor/LiteQR?style=flat-square&color=4F8EF7)](https://github.com/Evilenor/LiteQR/releases/latest)
 [![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#requirements)
-[![APK size](https://img.shields.io/badge/APK-~130%20KB-informational?style=flat-square)](#why-liteqr)
+[![APK size](https://img.shields.io/badge/APK-~175%20KB-informational?style=flat-square)](#why-liteqr)
 [![Build](https://img.shields.io/github/actions/workflow/status/Evilenor/LiteQR/build-apk.yml?style=flat-square&label=build)](https://github.com/Evilenor/LiteQR/actions)
 [![License](https://img.shields.io/badge/license-proprietary-lightgrey?style=flat-square)](LICENSE)
 
 [**Download the latest APK**](https://github.com/Evilenor/LiteQR/releases/latest) · [فارسی](README.fa.md) · [Changelog](CHANGELOG.md) · [Security](docs/SECURITY.md)
 
-<img src="docs/screenshots/result.png" width="230" alt="Scan result sheet with a clear main action">&nbsp;
-<img src="docs/screenshots/create.png" width="230" alt="Create QR with live preview">&nbsp;
-<img src="docs/screenshots/history.png" width="230" alt="On-device scan history">
+<img src="docs/screenshots/result.png" width="200" alt="Scan result sheet with a clear main action">&nbsp;
+<img src="docs/screenshots/barcode.png" width="200" alt="Product barcode result">&nbsp;
+<img src="docs/screenshots/create.png" width="200" alt="Create QR with live preview">&nbsp;
+<img src="docs/screenshots/history.png" width="200" alt="On-device scan history">
 
 </div>
 
@@ -27,7 +28,9 @@ Fast. Tiny. Private.
 - Opens straight into the scanner. Camera2 preview with correct (non-stretched) aspect ratio on every phone.
 - Reads normal and inverted (light-on-dark) QR codes, pinch to zoom, flashlight button (shown only on phones that have a flash).
 - Scan from a gallery photo, including very large images.
-- Understands links, Wi-Fi, phone numbers, email, SMS, locations, contacts (vCard) and plain text.
+- Reads QR codes **and common barcodes**: EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, ITF, Codabar, Data Matrix and Aztec. Barcodes held sideways work too.
+- Understands links, Wi-Fi, phone numbers, email, SMS, locations, contacts (vCard), product barcodes (with a web search action) and plain text.
+- Tuned for modest phones: cheap pass on every frame, heavier passes spread over time, and it automatically backs off when the phone is slow.
 - One clear main action for each type: **Open link**, **Connect**, **Call**, **Send email**, **Open in Maps**, **Add contact**. Copy and Share are always one tap away.
 - Safety first: unencrypted (`http`) and unusual links show a warning before you can open them.
 - Text shared to LiteQR from any other app opens its result, even while LiteQR is already running.
@@ -40,6 +43,7 @@ Fast. Tiny. Private.
 - Your last 200 scans, stored on the phone only. Delete one, undo, or clear everything. Can be turned off in the menu.
 
 **Everywhere you need it**
+- A heart button on the scanner screen opens the support page (also in the menu).
 - Quick Settings tile (Android 7+): pull the shade down, tap LiteQR, scan.
 - Edge-to-edge design that respects the status bar, navigation bar and keyboard. Dark theme, English and Persian (RTL) interface.
 - Built-in updater (checks GitHub Releases, verifies size, SHA-256 and package identity before installing).
@@ -48,7 +52,7 @@ Fast. Tiny. Private.
 
 | | |
 |---|---|
-| **Tiny** | About 130 KB release APK. One dependency: [ZXing core](https://github.com/zxing/zxing) 3.5.3 (pure Java, no native code). |
+| **Tiny** | About 175 KB release APK. One dependency: [ZXing core](https://github.com/zxing/zxing) 3.5.3 (pure Java, no native code). |
 | **Private** | No account, no analytics, no ads, no sync. Scanning, creating and history never touch the network. |
 | **Dependency-free** | No ML Kit, no CameraX, no Play Services, no Compose. R8-shrunk. |
 | **Robust** | Safe camera state handling (no double-open, no leaks on pause), per-device resolution selection, unit-tested payload parsing. |
