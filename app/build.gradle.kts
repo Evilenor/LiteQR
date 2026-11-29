@@ -16,8 +16,8 @@ android {
         applicationId = "com.evilenor.qr"
         minSdk = 21
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -80,4 +80,6 @@ android {
 // ZXing core is pure Java, no native code, and R8 shrinks it to the QR classes used.
 dependencies {
     implementation("com.google.zxing:core:3.5.3")
+    // JVM unit tests only (payload parsing). Not packaged into the APK.
+    testImplementation("junit:junit:4.13.2")
 }

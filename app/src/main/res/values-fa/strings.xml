@@ -2,62 +2,103 @@
 <resources>
     <string name="app_name">LiteQR</string>
     <string name="tile_label">LiteQR</string>
+
+    <!-- Scanner -->
     <string name="point_at_code">دوربین را روی کد QR بگیرید</string>
-    <string name="need_camera">برای اسکن به دسترسی دوربین نیاز است</string>
-    <string name="camera_error">دوربین باز نشد</string>
-    <string name="flash_on">فلش: روشن</string>
-    <string name="flash_off">فلش: خاموش</string>
-    <string name="quick_expand">▲ سریع</string>
-    <string name="quick_collapse">▼ سریع</string>
-    <string name="create">ساخت QR</string>
+    <string name="reading_image">در حال خواندن تصویر…</string>
+    <string name="need_camera">برای اسکن به دسترسی دوربین نیاز است. برای اجازه دادن لمس کنید.</string>
+    <string name="need_camera_settings">دسترسی دوربین مسدود است. برای باز کردن تنظیمات لمس کنید.</string>
+    <string name="camera_error">دوربین راه‌اندازی نشد. برنامه‌های دیگری که از دوربین استفاده می‌کنند را ببندید و دوباره تلاش کنید.</string>
+    <string name="cd_flash_on">روشن کردن فلش</string>
+    <string name="cd_flash_off">خاموش کردن فلش</string>
+    <string name="cd_gallery">اسکن از روی تصویر</string>
+    <string name="cd_menu">گزینه‌های بیشتر</string>
+    <string name="cd_back">بازگشت</string>
+    <string name="cd_delete">حذف</string>
+    <string name="cd_clear_all">پاک کردن همه</string>
     <string name="history">تاریخچه</string>
-    <string name="copy_last">کپی آخری</string>
-    <string name="clear_history">پاک کردن تاریخچه</string>
+    <string name="create">ساخت QR</string>
+
+    <!-- Menu -->
+    <string name="check_update">بررسی بروزرسانی</string>
+    <string name="save_history">ذخیره تاریخچه اسکن</string>
     <string name="open_settings">تنظیمات برنامه</string>
-    <string name="result_url">لینک پیدا شد</string>
-    <string name="result_wifi">وای‌فای پیدا شد</string>
-    <string name="result_tel">شماره پیدا شد</string>
-    <string name="result_mail">ایمیل پیدا شد</string>
-    <string name="result_text">کد پیدا شد</string>
+    <string name="donate_button">حمایت از LiteQR ♥</string>
+    <string name="about">درباره</string>
+    <string name="about_message">LiteQR نسخه %1$s\nسریع، سبک و خصوصی. بدون حساب کاربری، بدون تبلیغ، بدون ردیابی.\n\n© 2026 Evilenor</string>
+
+    <!-- Result -->
+    <string name="kind_link">لینک</string>
+    <string name="kind_wifi">شبکه وای‌فای</string>
+    <string name="kind_phone">شماره تلفن</string>
+    <string name="kind_email">ایمیل</string>
+    <string name="kind_sms">پیامک</string>
+    <string name="kind_location">موقعیت مکانی</string>
+    <string name="kind_contact">مخاطب</string>
+    <string name="kind_text">متن</string>
+    <string name="act_open_link">باز کردن لینک</string>
+    <string name="act_call">تماس</string>
+    <string name="act_email">ارسال ایمیل</string>
+    <string name="act_message">ارسال پیام</string>
+    <string name="act_open_map">باز کردن در نقشه</string>
+    <string name="act_add_contact">افزودن مخاطب</string>
+    <string name="act_connect">اتصال</string>
+    <string name="act_copy_password">کپی رمز عبور</string>
+    <string name="act_copy_name">کپی نام</string>
     <string name="copy">کپی</string>
-    <string name="close">بستن</string>
-    <string name="open">باز کردن</string>
-    <string name="cannot_open">نمی‌توان باز کرد</string>
-    <string name="copied">کپی شد</string>
-    <string name="history_empty">هنوز تاریخچه‌ای نیست</string>
-    <string name="history_cleared">تاریخچه پاک شد</string>
-    <string name="enter_text">اول یک متن بنویسید</string>
-    <string name="generate_failed">ساخت کد QR ممکن نشد</string>
-    <string name="saved">در Pictures / LiteQR ذخیره شد</string>
-    <string name="save_failed">ذخیره نشد</string>
     <string name="share">اشتراک‌گذاری</string>
-    <string name="save">ذخیره</string>
-    <string name="generate">ساختن</string>
-    <string name="create_title">ساخت کد QR</string>
-    <string name="create_hint">متن، لینک یا شماره…</string>
+    <string name="copied">کپی شد</string>
+    <string name="cannot_open">برنامه‌ای برای باز کردن این مورد نیست</string>
+    <string name="cannot_add_contact">برنامه مخاطبین باز نشد</string>
+    <string name="wifi_open_network">شبکه باز</string>
+    <string name="wifi_wpa">WPA / WPA2</string>
+    <string name="wifi_wpa3">WPA3</string>
+    <string name="wifi_wep">WEP</string>
+    <string name="wifi_hidden">شبکه مخفی</string>
+    <string name="wifi_password_line">رمز عبور: %1$s</string>
+    <string name="wifi_saved">شبکه وای‌فای ذخیره شد</string>
+    <string name="wifi_suggested">شبکه اضافه شد. برای اتصال، آن را از اعلان سیستم تأیید کنید.</string>
+    <string name="wifi_failed">افزودن این شبکه وای‌فای ممکن نشد</string>
+    <string name="wifi_unsupported">این نوع امنیت وای‌فای پشتیبانی نمی‌شود</string>
+    <string name="warn_http">این لینک رمزگذاری نشده است (http). فقط اگر به مبدأ آن اعتماد دارید ادامه دهید.</string>
+    <string name="warn_suspicious">این لینک غیرعادی به نظر می‌رسد. قبل از باز کردن، آدرس را با دقت بررسی کنید.</string>
+    <string name="no_code_in_image">در این تصویر کد QR پیدا نشد</string>
+    <string name="image_error">این تصویر خوانده نشد</string>
+
+    <!-- History -->
     <string name="history_title">تاریخچه</string>
+    <string name="history_empty">هنوز اسکنی انجام نشده</string>
+    <string name="history_empty_hint">کدهای اسکن‌شده اینجا نشان داده می‌شوند و هرگز از گوشی شما خارج نمی‌شوند.</string>
+    <string name="history_cleared">تاریخچه پاک شد</string>
+    <string name="clear_confirm_title">همه تاریخچه پاک شود؟</string>
+    <string name="clear_confirm_message">همه اسکن‌های ذخیره‌شده از این گوشی حذف می‌شوند.</string>
     <string name="clear_all">پاک کردن همه</string>
-    <string name="gallery">اسکن عکس</string>
-    <string name="no_code_in_image">در این عکس کد QR نیست</string>
-    <string name="image_error">این عکس خوانده نشد</string>
-    <string name="wifi_connect">اتصال</string>
-    <string name="wifi_suggested">پیشنهاد وای‌فای اضافه شد — از اعلان سیستم وصل شوید</string>
-    <string name="wifi_failed">افزودن وای‌فای ممکن نشد</string>
-    <string name="result_contact">مخاطب پیدا شد</string>
-    <string name="add_contact">افزودن مخاطب</string>
-    <string name="cannot_add_contact">دفترچه مخاطب باز نشد</string>
-    <string name="create_hint_url">https://example.com</string>
+    <string name="cancel">انصراف</string>
+    <string name="deleted">حذف شد</string>
+    <string name="undo">بازگرداندن</string>
+
+    <!-- Create -->
+    <string name="create_title">ساخت کد QR</string>
+    <string name="create_preview_hint">کد QR شما اینجا نشان داده می‌شود</string>
+    <string name="create_too_long">این متن برای کد QR خیلی طولانی است</string>
+    <string name="create_hint">متن خود را بنویسید…</string>
+    <string name="create_hint_url">example.com</string>
     <string name="create_hint_tel">شماره تلفن</string>
     <string name="create_hint_mail">name@example.com</string>
     <string name="wifi_ssid_hint">نام شبکه (SSID)</string>
     <string name="wifi_password_hint">رمز عبور (برای شبکه باز خالی بگذارید)</string>
+    <string name="wifi_hidden_label">شبکه مخفی</string>
     <string name="contact_name_hint">نام</string>
     <string name="contact_phone_hint">تلفن</string>
     <string name="contact_email_hint">ایمیل</string>
-    <string name="geo_lat_hint">عرض جغرافیایی</string>
-    <string name="geo_lng_hint">طول جغرافیایی</string>
-    <string name="check_update">بررسی بروزرسانی</string>
-    <string name="donate_button">حمایت ♥</string>
+    <string name="geo_lat_hint">عرض جغرافیایی (مثلاً 35.6892)</string>
+    <string name="geo_lng_hint">طول جغرافیایی (مثلاً 51.3890)</string>
+    <string name="save">ذخیره</string>
+    <string name="saved">در Pictures/LiteQR ذخیره شد</string>
+    <string name="save_failed">ذخیره تصویر ممکن نشد</string>
+    <string name="storage_denied">برای ذخیره تصویر به دسترسی حافظه نیاز است</string>
+
+    <!-- Updates -->
     <string name="update_available">بروزرسانی جدید · نسخه %1$s</string>
     <string name="update">بروزرسانی</string>
     <string name="update_install">نصب</string>
@@ -66,13 +107,14 @@
     <string name="update_up_to_date">برنامه شما به‌روز است (نسخه %1$s)</string>
     <string name="update_check_failed">بررسی بروزرسانی ممکن نشد</string>
     <string name="update_failed">دانلود بروزرسانی ناموفق بود</string>
-    <string name="update_allow">اجازه نصب از این برنامه را بدهید و برگردید؛ نصب ادامه پیدا می‌کند</string>
+    <string name="update_allow">اجازه نصب از LiteQR را بدهید و برگردید؛ نصب ادامه پیدا می‌کند</string>
     <string name="update_cancel">لغو</string>
     <string name="whats_new">تازه‌های نسخه %1$s</string>
     <string name="ok">باشه</string>
-    <string name="donate_title">حمایت از LiteQR</string>
-    <string name="donate_sub">رایگان، بدون تبلیغ و سبک است. حمایت شما آن را همین‌طور نگه می‌دارد.</string>
-    <string name="about_footer">LiteQR نسخه %1$s · © 2026 Evilenor</string>
+    <string name="gallery">گالری</string>
+    <string name="allow_camera">اجازه‌ی دوربین</string>
+    <string name="retry">تلاش دوباره</string>
+
     <string-array name="create_types">
         <item>متن</item>
         <item>لینک</item>

@@ -1,5 +1,10 @@
 # LiteQR Changelog
 
+## 1.2.0 - 2026-11-29
+- Crash fixes (camera threading, double camera open, camera leak on pause, dialog on closing activity, huge gallery photos) and a rewritten, safer camera layer with per-device resolution and correct preview aspect ratio.
+- Minimal redesign: icon top bar, framed scanner, 3 main actions, result sheet with a clear main action, full-screen Create QR with live preview, History screen.
+- Shared text opens its result (also while the app is running), Wi-Fi passwords with escaped characters parse correctly, http/unusual link warning, no duplicate images when sharing, edge-to-edge insets, launcher icon on API 21-25, unit tests, updated security notes.
+
 ## 1.1.0 — 2026-11-29
 - Wi-Fi connect from a scanned code (Android 10+), scan QR from a gallery photo, create QR by type (link / Wi-Fi / phone / email / contact / location), add a scanned vCard contact, pinch to zoom.
 - Self-update like LiteDocs (GitHub releases, checksum-verified) + Donate button.

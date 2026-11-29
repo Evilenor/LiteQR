@@ -11,24 +11,38 @@ import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileNotFoundException
 
-/** Serves downloaded update APKs from files/update so the installer can read them. No storage permission needed. */
+/**
+ * Hands private files to other apps without any storage permission:
+ *  - content://…/<name>      → downloaded update APK in files/update (for the package installer)
+ *  - content://…/qr/<name>   → a created QR image in cache/qr (for the Share sheet)
+ */
 class QrShareProvider : ContentProvider() {
 
     override fun onCreate() = true
 
     private fun fileFor(uri: Uri): File {
-        val name = uri.lastPathSegment ?: throw FileNotFoundException()
+        val segs = uri.pathSegments
+        val ctx = context ?: throw FileNotFoundException()
+        val dir: File
+        val name: String
+        if (segs.size == 2 && segs[0] == "qr") {
+            dir = File(ctx.cacheDir, "qr"); name = segs[1]
+        } else if (segs.size == 1) {
+            dir = File(ctx.filesDir, "update"); name = segs[0]
+        } else throw FileNotFoundException()
         if (name.contains('/') || name.contains('\\') || name.contains("..")) throw FileNotFoundException()
-        val ctx = context!!
-        val f = File(File(ctx.filesDir, "update"), name)
+        val f = File(dir, name)
         if (!f.isFile) throw FileNotFoundException()
         return f
     }
 
-    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
-        ParcelFileDescriptor.open(fileFor(uri), ParcelFileDescriptor.MODE_READ_ONLY)
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        if (mode != "r") throw FileNotFoundException("read only")
+        return ParcelFileDescriptor.open(fileFor(uri), ParcelFileDescriptor.MODE_READ_ONLY)
+    }
 
-    override fun getType(uri: Uri): String = "application/vnd.android.package-archive"
+    override fun getType(uri: Uri): String =
+        if (uri.pathSegments.firstOrNull() == "qr") "image/png" else "application/vnd.android.package-archive"
 
     override fun query(
         uri: Uri, projection: Array<out String>?, selection: String?,
@@ -48,5 +62,6 @@ class QrShareProvider : ContentProvider() {
     companion object {
         const val AUTHORITY = "com.evilenor.qr.share"
         fun uriFor(name: String): Uri = Uri.parse("content://$AUTHORITY/${Uri.encode(name)}")
+        fun qrUri(name: String): Uri = Uri.parse("content://$AUTHORITY/qr/${Uri.encode(name)}")
     }
 }

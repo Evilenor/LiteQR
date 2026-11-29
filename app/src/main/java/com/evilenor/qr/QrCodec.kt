@@ -5,98 +5,103 @@ import android.graphics.Bitmap
 import android.media.Image
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
-import com.google.zxing.EncodeHintType
 import com.google.zxing.DecodeHintType
-import com.google.zxing.MultiFormatReader
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.EncodeHintType
+import com.google.zxing.LuminanceSource
+import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
+import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-import java.nio.ByteBuffer
 import java.util.EnumMap
 
 /** QR decode/encode on top of ZXing core only. No network, no ML model. */
 object QrCodec {
 
-    /** Decode one YUV_420_888 camera frame. Returns the text, or null when no code is in frame. */
-    fun decodeYuv(image: Image): String? {
-        val width = image.width
-        val height = image.height
-        val yPlane = image.planes[0]
-        val yBuf: ByteBuffer = yPlane.buffer
-        val y = ByteArray(yBuf.remaining())
-        yBuf.get(y)
-        // The camera may crop the frame; PlanarYUVLuminanceSource handles row stride via the
-        // full-frame buffer only when stride == width. Most back cameras report stride == width
-        // for the Y plane at the sizes we request; fall back to a centre crop otherwise.
-        val rowStride = yPlane.rowStride
-        val data: ByteArray
-        val w: Int
-        val h: Int
-        if (rowStride == width) {
-            data = y; w = width; h = height
-        } else {
-            // Copy the centre square, honouring the real stride.
-            val size = minOf(width, height)
-            val left = (width - size) / 2
-            val top = (height - size) / 2
-            val out = ByteArray(size * size)
-            for (row in 0 until size) {
-                val srcPos = (top + row) * rowStride + left
-                val len = minOf(size, y.size - srcPos)
-                if (len <= 0) break
-                System.arraycopy(y, srcPos, out, row * size, len)
+    private fun readerHints(): Map<DecodeHintType, Any> {
+        val hints = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java)
+        hints[DecodeHintType.TRY_HARDER] = true
+        hints[DecodeHintType.POSSIBLE_FORMATS] = listOf(BarcodeFormat.QR_CODE)
+        return hints
+    }
+
+    private fun tryDecode(reader: QRCodeReader, source: LuminanceSource, hints: Map<DecodeHintType, Any>): String? {
+        return try {
+            reader.decode(BinaryBitmap(HybridBinarizer(source)), hints).text
+        } catch (_: Exception) {
+            null // NotFound / Checksum / Format: simply no code in this frame
+        } finally {
+            reader.reset()
+        }
+    }
+
+    /**
+     * Decodes camera frames. One instance per camera thread: it owns a reusable luminance buffer so
+     * scanning does not allocate ~1 MB per frame, and it also tries colour-inverted codes now and then.
+     */
+    class FrameDecoder {
+        private val reader = QRCodeReader()
+        private val hints = readerHints()
+        private var buffer = ByteArray(0)
+        private var frames = 0
+
+        /** Decode one YUV_420_888 frame. Returns the text, or null when there is no code in it. */
+        fun decode(image: Image): String? {
+            val plane = image.planes[0]
+            val width = image.width
+            val height = image.height
+            val rowStride = plane.rowStride
+            val src = plane.buffer
+            if (buffer.size != width * height) buffer = ByteArray(width * height)
+            val out = buffer
+            // Y plane has pixelStride 1. Copy row by row so a padded rowStride never skews the image.
+            for (row in 0 until height) {
+                val pos = row * rowStride
+                if (pos + width > src.limit()) return null
+                src.position(pos)
+                src.get(out, row * width, width)
             }
-            data = out; w = size; h = size
-        }
-        return try {
-            val source = com.google.zxing.PlanarYUVLuminanceSource(data, w, h, 0, 0, w, h, false)
-            val bitmap = BinaryBitmap(HybridBinarizer(source))
-            val hints = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java)
-            hints[DecodeHintType.TRY_HARDER] = true
-            hints[DecodeHintType.POSSIBLE_FORMATS] = listOf(BarcodeFormat.QR_CODE)
-            MultiFormatReader().apply { setHints(hints) }.decode(bitmap).text
-        } catch (_: Exception) {
-            null
+            val source = PlanarYUVLuminanceSource(out, width, height, 0, 0, width, height, false)
+            tryDecode(reader, source, hints)?.let { return it }
+            // Light-on-dark codes: try the inverted image on every 3rd frame to keep CPU low.
+            if (++frames % 3 == 0) return tryDecode(reader, source.invert(), hints)
+            return null
         }
     }
 
-    /** Decode a QR code from a still image (e.g. picked from the gallery). */
+    /** Decode a QR code from a still image (e.g. picked from the gallery), also trying the inverted image. */
     fun decodeBitmap(bmp: Bitmap): String? {
-        return try {
-            val w = bmp.width
-            val h = bmp.height
-            val pixels = IntArray(w * h)
-            bmp.getPixels(pixels, 0, w, 0, 0, w, h)
-            val source = RGBLuminanceSource(w, h, pixels)
-            val bitmap = BinaryBitmap(HybridBinarizer(source))
-            val hints = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java)
-            hints[DecodeHintType.TRY_HARDER] = true
-            hints[DecodeHintType.POSSIBLE_FORMATS] = listOf(BarcodeFormat.QR_CODE)
-            MultiFormatReader().apply { setHints(hints) }.decode(bitmap).text
-        } catch (_: Exception) {
-            null
-        }
+        val w = bmp.width
+        val h = bmp.height
+        if (w <= 0 || h <= 0) return null
+        val pixels = IntArray(w * h)
+        bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+        val source = RGBLuminanceSource(w, h, pixels)
+        val reader = QRCodeReader()
+        val hints = readerHints()
+        return tryDecode(reader, source, hints) ?: tryDecode(reader, source.invert(), hints)
     }
 
-    /** Encode text as a black-on-white QR bitmap. White border included (quiet zone). */
+    /** Encode text as a black-on-white QR bitmap with a proper quiet zone. Null when the text is too long. */
     fun encode(text: String, sizePx: Int): Bitmap? {
         return try {
             val hints = EnumMap<EncodeHintType, Any>(EncodeHintType::class.java)
             hints[EncodeHintType.ERROR_CORRECTION] = ErrorCorrectionLevel.M
-            hints[EncodeHintType.MARGIN] = 2
+            hints[EncodeHintType.MARGIN] = 4
             hints[EncodeHintType.CHARACTER_SET] = "UTF-8"
             val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
-            val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-            val pixels = IntArray(sizePx * sizePx)
-            for (y in 0 until sizePx) {
-                for (x in 0 until sizePx) {
-                    pixels[y * sizePx + x] = if (matrix.get(x, y)) -0x1000000 else -0x1
-                }
+            val w = matrix.width
+            val h = matrix.height
+            val pixels = IntArray(w * h)
+            for (y in 0 until h) {
+                val off = y * w
+                for (x in 0 until w) pixels[off + x] = if (matrix.get(x, y)) -0x1000000 else -0x1
             }
-            bmp.setPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
-            bmp
+            Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
         } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
             null
         }
     }

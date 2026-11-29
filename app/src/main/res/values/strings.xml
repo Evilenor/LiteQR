@@ -2,77 +2,119 @@
 <resources>
     <string name="app_name">LiteQR</string>
     <string name="tile_label">LiteQR</string>
-    <string name="point_at_code">Point at a QR code</string>
-    <string name="need_camera">Camera permission is needed to scan</string>
-    <string name="camera_error">Camera could not be opened</string>
-    <string name="flash_on">Flash: on</string>
-    <string name="flash_off">Flash: off</string>
-    <string name="quick_expand">▲ Quick</string>
-    <string name="quick_collapse">▼ Quick</string>
-    <string name="create">Create QR</string>
+
+    <!-- Scanner -->
+    <string name="point_at_code">Point the camera at a QR code</string>
+    <string name="reading_image">Reading image…</string>
+    <string name="need_camera">Camera access is needed to scan. Tap to allow.</string>
+    <string name="need_camera_settings">Camera access is blocked. Tap to open settings.</string>
+    <string name="camera_error">Couldn’t start the camera. Close other camera apps and try again.</string>
+    <string name="cd_flash_on">Turn flash on</string>
+    <string name="cd_flash_off">Turn flash off</string>
+    <string name="cd_gallery">Scan from an image</string>
+    <string name="cd_menu">More options</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_delete">Delete</string>
+    <string name="cd_clear_all">Clear all</string>
     <string name="history">History</string>
-    <string name="copy_last">Copy last</string>
-    <string name="clear_history">Clear history</string>
+    <string name="create">Create QR</string>
+
+    <!-- Menu -->
+    <string name="check_update">Check for updates</string>
+    <string name="save_history">Save scan history</string>
     <string name="open_settings">App settings</string>
-    <string name="result_url">Link found</string>
-    <string name="result_wifi">Wi-Fi found</string>
-    <string name="result_tel">Phone found</string>
-    <string name="result_mail">Email found</string>
-    <string name="result_text">Code found</string>
+    <string name="donate_button">Support LiteQR ♥</string>
+    <string name="about">About</string>
+    <string name="about_message">LiteQR v%1$s\nFast, tiny and private. No account, no ads, no tracking.\n\n© 2026 Evilenor</string>
+
+    <!-- Result -->
+    <string name="kind_link">Link</string>
+    <string name="kind_wifi">Wi-Fi network</string>
+    <string name="kind_phone">Phone number</string>
+    <string name="kind_email">Email</string>
+    <string name="kind_sms">Text message</string>
+    <string name="kind_location">Location</string>
+    <string name="kind_contact">Contact</string>
+    <string name="kind_text">Text</string>
+    <string name="act_open_link">Open link</string>
+    <string name="act_call">Call</string>
+    <string name="act_email">Send email</string>
+    <string name="act_message">Send message</string>
+    <string name="act_open_map">Open in Maps</string>
+    <string name="act_add_contact">Add contact</string>
+    <string name="act_connect">Connect</string>
+    <string name="act_copy_password">Copy password</string>
+    <string name="act_copy_name">Copy name</string>
     <string name="copy">Copy</string>
-    <string name="close">Close</string>
-    <string name="open">Open</string>
-    <string name="cannot_open">Cannot open this</string>
-    <string name="copied">Copied</string>
-    <string name="history_empty">No history yet</string>
-    <string name="history_cleared">History cleared</string>
-    <string name="enter_text">Enter some text first</string>
-    <string name="generate_failed">Could not make the QR code</string>
-    <string name="saved">Saved to Pictures / LiteQR</string>
-    <string name="save_failed">Could not save</string>
     <string name="share">Share</string>
-    <string name="save">Save</string>
-    <string name="generate">Generate</string>
-    <string name="create_title">Create a QR code</string>
-    <string name="create_hint">Text, link or phone number…</string>
+    <string name="copied">Copied</string>
+    <string name="cannot_open">No app can open this</string>
+    <string name="cannot_add_contact">Couldn’t open the contacts app</string>
+    <string name="wifi_open_network">Open network</string>
+    <string name="wifi_wpa">WPA / WPA2</string>
+    <string name="wifi_wpa3">WPA3</string>
+    <string name="wifi_wep">WEP</string>
+    <string name="wifi_hidden">Hidden network</string>
+    <string name="wifi_password_line">Password: %1$s</string>
+    <string name="wifi_saved">Wi-Fi network saved</string>
+    <string name="wifi_suggested">Network added. Approve it from the notification to connect.</string>
+    <string name="wifi_failed">Couldn’t add this Wi-Fi network</string>
+    <string name="wifi_unsupported">This Wi-Fi security type isn’t supported</string>
+    <string name="warn_http">This link isn’t encrypted (http). Only continue if you trust where it came from.</string>
+    <string name="warn_suspicious">This link looks unusual. Check the address carefully before opening it.</string>
+    <string name="no_code_in_image">No QR code found in this image</string>
+    <string name="image_error">Couldn’t read this image</string>
+
+    <!-- History -->
     <string name="history_title">History</string>
+    <string name="history_empty">No scans yet</string>
+    <string name="history_empty_hint">Scanned codes show up here. They never leave your phone.</string>
+    <string name="history_cleared">History cleared</string>
+    <string name="clear_confirm_title">Clear all history?</string>
+    <string name="clear_confirm_message">This removes every saved scan from this phone.</string>
     <string name="clear_all">Clear all</string>
-    <string name="gallery">Scan image</string>
-    <string name="no_code_in_image">No QR code in this image</string>
-    <string name="image_error">Could not read this image</string>
-    <string name="wifi_connect">Connect</string>
-    <string name="wifi_suggested">Wi-Fi suggestion added — connect from the system notification</string>
-    <string name="wifi_failed">Could not add the Wi-Fi network</string>
-    <string name="result_contact">Contact found</string>
-    <string name="add_contact">Add contact</string>
-    <string name="cannot_add_contact">Could not open the contact editor</string>
-    <string name="create_hint_url">https://example.com</string>
+    <string name="cancel">Cancel</string>
+    <string name="deleted">Deleted</string>
+    <string name="undo">Undo</string>
+
+    <!-- Create -->
+    <string name="create_title">Create a QR code</string>
+    <string name="create_preview_hint">Your QR code appears here</string>
+    <string name="create_too_long">That’s too long for a QR code</string>
+    <string name="create_hint">Type your text…</string>
+    <string name="create_hint_url">example.com</string>
     <string name="create_hint_tel">Phone number</string>
     <string name="create_hint_mail">name@example.com</string>
     <string name="wifi_ssid_hint">Network name (SSID)</string>
-    <string name="wifi_password_hint">Password (leave empty for an open network)</string>
+    <string name="wifi_password_hint">Password (empty for an open network)</string>
+    <string name="wifi_hidden_label">Hidden network</string>
     <string name="contact_name_hint">Name</string>
     <string name="contact_phone_hint">Phone</string>
     <string name="contact_email_hint">Email</string>
-    <string name="geo_lat_hint">Latitude</string>
-    <string name="geo_lng_hint">Longitude</string>
-    <string name="check_update">Check for updates</string>
-    <string name="donate_button">Donate ♥</string>
+    <string name="geo_lat_hint">Latitude (e.g. 35.6892)</string>
+    <string name="geo_lng_hint">Longitude (e.g. 51.3890)</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved to Pictures/LiteQR</string>
+    <string name="save_failed">Couldn’t save the image</string>
+    <string name="storage_denied">Storage permission is needed to save the image</string>
+
+    <!-- Updates -->
     <string name="update_available">Update available · v%1$s</string>
     <string name="update">Update</string>
     <string name="update_install">Install</string>
     <string name="update_downloading">Downloading update… %1$d%%</string>
     <string name="update_ready">v%1$s is ready to install</string>
-    <string name="update_up_to_date">You are up to date (v%1$s)</string>
-    <string name="update_check_failed">Could not check for updates</string>
+    <string name="update_up_to_date">You’re up to date (v%1$s)</string>
+    <string name="update_check_failed">Couldn’t check for updates</string>
     <string name="update_failed">Update download failed</string>
-    <string name="update_allow">Allow installs from this app, then come back and the install continues</string>
+    <string name="update_allow">Allow installs from LiteQR, then come back and the install continues</string>
     <string name="update_cancel">Cancel</string>
-    <string name="whats_new">What\'s new in v%1$s</string>
+    <string name="whats_new">What’s new in v%1$s</string>
     <string name="ok">OK</string>
-    <string name="donate_title">Support LiteQR</string>
-    <string name="donate_sub">Free, ad-free and tiny. A donation keeps it that way.</string>
-    <string name="about_footer">LiteQR v%1$s · © 2026 Evilenor</string>
+    <string name="gallery">Gallery</string>
+    <string name="allow_camera">Allow camera</string>
+    <string name="retry">Try again</string>
+
     <string-array name="create_types">
         <item>Text</item>
         <item>Link</item>

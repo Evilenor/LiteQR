@@ -38,6 +38,18 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".CreateActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".HistoryActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
         <!-- Quick Settings tile: pull down the shade, tap LiteQR, scanner opens instantly. API 24+. -->
         <service
             android:name=".QrTileService"

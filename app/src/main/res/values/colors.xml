@@ -2,10 +2,16 @@
 <resources>
     <color name="black">#000000</color>
     <color name="white">#FFFFFF</color>
-    <color name="surface_dark">#141414</color>
-    <color name="surface">#1E1E1E</color>
-    <color name="text_secondary">#9E9E9E</color>
-    <color name="accent_blue">#4C8DF6</color>
-    <color name="accent_green">#2ECC71</color>
+    <color name="bg">#0E1116</color>
+    <color name="surface">#171B22</color>
+    <color name="surface_hi">#1F252E</color>
+    <color name="outline">#2B323D</color>
+    <color name="text_secondary">#98A2B3</color>
+    <color name="accent">#4C8DF6</color>
+    <color name="accent_soft">#264C8DF6</color>
+    <color name="success">#2ECC71</color>
+    <color name="warn">#F5B942</color>
+    <color name="warn_soft">#26F5B942</color>
+    <color name="scrim">#99000000</color>
     <color name="ic_launcher_bg">#101319</color>
 </resources>
