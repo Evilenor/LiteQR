@@ -1,12 +1,111 @@
+<div align="center" dir="rtl">
+
 # LiteQR
 
-اسکنر و سازنده QR خیلی سبک برای اندروید. سریع، کوچک، خصوصی.
+**اسکنر و سازنده‌ی QR فوق‌سبک برای اندروید.**
+سریع. کوچک. خصوصی.
 
-- **اسکن:** پیش‌نمایش Camera2، فقط ZXing-core، ویبره موقع پیدا شدن کد. لینک، وای‌فای، تلفن، ایمیل و متن، با باز کردن، کپی و اشتراک‌گذاری.
-- **ساخت:** هر متن یا لینک → تصویر QR، ذخیره در Pictures/LiteQR یا اشتراک‌گذاری.
-- **تاریخچه:** ۲۰۰ اسکن آخر، فقط روی گوشی. ضربه برای باز کردن، نگه داشتن برای حذف.
-- **دسترسی سریع:** تایایل تنظیمات سریع (شید را پایین بکشید، LiteQR را بزنید) + منوی سریع داخل برنامه با دکمه ▲: کپی آخری، پاک کردن تاریخچه، تنظیمات.
-- **سبک:** کاتلین، minSdk 21، فقط یک وابستگی کوچک — ZXing core. بدون ML Kit، بدون CameraX، بدون Play Services. هدف: خیلی زیر ۱ مگابایت.
-- **خصوصی:** بدون حساب، بدون سینک، بدون آنالیتیکس. فقط دسترسی دوربین و ویبره.
+[![Release](https://img.shields.io/github/v/release/Evilenor/LiteQR?style=flat-square&color=4F8EF7)](https://github.com/Evilenor/LiteQR/releases/latest)
+[![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#نیازمندی‌ها)
+[![APK size](https://img.shields.io/badge/APK-~130%20KB-informational?style=flat-square)](#چرا-liteqr)
+[![Build](https://img.shields.io/github/actions/workflow/status/Evilenor/LiteQR/build-apk.yml?style=flat-square&label=build)](https://github.com/Evilenor/LiteQR/actions)
+[![License](https://img.shields.io/badge/license-proprietary-lightgrey?style=flat-square)](LICENSE)
 
-ساخت: `./gradlew assembleRelease lintRelease`
+[**دانلود آخرین APK**](https://github.com/Evilenor/LiteQR/releases/latest) · [English](README.md) · [تغییرات](CHANGELOG.md) · [امنیت](docs/SECURITY.md)
+
+<img src="docs/screenshots/result.png" width="230" alt="نتیجه‌ی اسکن">&nbsp;
+<img src="docs/screenshots/create.png" width="230" alt="ساخت QR با پیش‌نمایش زنده">&nbsp;
+<img src="docs/screenshots/history.png" width="230" alt="تاریخچه‌ی اسکن">
+
+</div>
+
+<div dir="rtl">
+
+---
+
+## ویژگی‌ها
+
+**اسکن**
+- مستقیم روی اسکنر باز می‌شود. پیش‌نمایش Camera2 با نسبت تصویر درست (بدون کشیدگی) روی همه‌ی گوشی‌ها.
+- QR معمولی و وارونه (روشن روی تیره) را می‌خواند. زوم با دو انگشت، دکمه‌ی چراغ‌قوه (فقط روی گوشی‌هایی که فلش دارند).
+- اسکن از عکس گالری، حتی عکس‌های خیلی بزرگ.
+- لینک، وای‌فای، شماره تلفن، ایمیل، پیامک، مکان، مخاطب (vCard) و متن ساده را تشخیص می‌دهد.
+- برای هر نوع یک دکمه‌ی اصلی واضح: **باز کردن لینک**، **اتصال**، **تماس**، **ارسال ایمیل**، **باز کردن در نقشه**، **افزودن مخاطب**. کپی و اشتراک‌گذاری همیشه یک ضربه فاصله دارند.
+- ایمنی: لینک‌های رمزنگاری‌نشده (`http`) و لینک‌های مشکوک قبل از باز شدن هشدار می‌دهند.
+- متنی که از برنامه‌های دیگر به LiteQR فرستاده شود، نتیجه‌اش را نشان می‌دهد، حتی اگر برنامه از قبل باز باشد.
+
+**ساخت**
+- متن، لینک، وای‌فای، تلفن، ایمیل، مخاطب و مکان، هرکدام با فرم مخصوص خودش.
+- پیش‌نمایش زنده هنگام تایپ. ذخیره در `Pictures/LiteQR` یا اشتراک‌گذاری، بدون پر شدن گالری از عکس‌های تکراری.
+
+**تاریخچه**
+- ۲۰۰ اسکن آخر، فقط روی گوشی. حذف تکی همراه با برگرداندن، یا پاک‌کردن همه. از منو قابل خاموش‌کردن است.
+
+**همه‌جا در دسترس**
+- تایل تنظیمات سریع (اندروید ۷ به بالا): نوار بالا را پایین بکشید و LiteQR را بزنید.
+- طراحی تمام‌صفحه که با نوار وضعیت، نوار ناوبری و کیبورد هماهنگ است. تم تیره، رابط انگلیسی و فارسی (راست‌به‌چپ).
+- به‌روزرسانی داخلی (از GitHub Releases؛ قبل از نصب حجم، SHA-256 و هویت بسته را بررسی می‌کند).
+
+## چرا LiteQR
+
+| | |
+|---|---|
+| **کوچک** | حدود ۱۳۰ کیلوبایت APK ریلیز. فقط یک وابستگی: [ZXing core](https://github.com/zxing/zxing) نسخه‌ی ۳.۵.۳ (جاوای خالص، بدون کد نیتیو). |
+| **خصوصی** | بدون حساب، آنالیتیکس، تبلیغ و سینک. اسکن، ساخت و تاریخچه هرگز از شبکه استفاده نمی‌کنند. |
+| **بدون وابستگی اضافه** | بدون ML Kit، CameraX، Play Services و Compose. کوچک‌شده با R8. |
+| **پایدار** | مدیریت امن وضعیت دوربین (بدون باز شدن دوباره، بدون نشت هنگام pause)، انتخاب رزولوشن برای هر گوشی، تست یونیت برای تجزیه‌ی محتوا. |
+
+## نصب
+
+1. [آخرین ریلیز](https://github.com/Evilenor/LiteQR/releases/latest) را روی گوشی باز کنید.
+2. فایل **`LiteQR.apk`** را دانلود و باز کنید. اندروید یک بار اجازه‌ی نصب از مرورگر یا مدیر فایل را می‌پرسد.
+3. اختیاری: تایل تنظیمات سریع را اضافه کنید (نوار بالا را پایین بکشید، ویرایش تایل‌ها، LiteQR).
+
+**تأیید فایل دانلودشده (اختیاری).** هر ریلیز فایل `LiteQR.apk.sha256` هم دارد:
+
+```bash
+sha256sum -c LiteQR.apk.sha256
+```
+
+در PowerShell ویندوز: `(Get-FileHash LiteQR.apk -Algorithm SHA256).Hash` و مقایسه با محتوای فایل.
+
+### نیازمندی‌ها
+
+اندروید ۵.۰ (API 21) یا بالاتر. گوشی با دوربین.
+
+## دسترسی‌ها
+
+| دسترسی | دلیل |
+|---|---|
+| `CAMERA` | اسکن زنده. فقط در اولین استفاده پرسیده می‌شود. |
+| `VIBRATE` | ویبره‌ی کوتاه هنگام پیدا شدن کد. |
+| `FLASHLIGHT` | دکمه‌ی چراغ‌قوه. |
+| `ACCESS_WIFI_STATE`، `CHANGE_WIFI_STATE` | افزودن شبکه‌ی وای‌فای اسکن‌شده. |
+| `INTERNET` | فقط بررسی به‌روزرسانی از GitHub Releases. هیچ بخش دیگری از شبکه استفاده نمی‌کند. |
+| `REQUEST_INSTALL_PACKAGES` | نصب به‌روزرسانی‌ای که شما تأیید کرده‌اید. |
+| `WRITE_EXTERNAL_STORAGE` (اندروید ۹ و پایین‌تر) | ذخیره‌ی QR ساخته‌شده در Pictures. روی اندروید ۱۰ به بالا خواسته نمی‌شود. |
+
+بدون دسترسی به مکان، مخاطبین، حساب‌ها یا ردیابی پس‌زمینه. جزئیات در [docs/SECURITY.md](docs/SECURITY.md).
+
+## ساخت از سورس
+
+به **JDK 17** و **Android SDK** (پلتفرم ۳۵، build-tools 35.0.0) نیاز دارید.
+
+```bash
+git clone https://github.com/Evilenor/LiteQR.git
+cd LiteQR
+gradlew.bat assembleDebug testDebugUnitTest lintRelease assembleRelease   # ویندوز
+./gradlew assembleDebug testDebugUnitTest lintRelease assembleRelease     # مک / لینوکس
+```
+
+مسیر SDK را در `local.properties` (`sdk.dir=...`) یا `ANDROID_HOME` بدهید. خروجی‌ها در `app/build/outputs/apk/` هستند. امضای ریلیز از متغیرهای `QR_KEYSTORE_PATH`، `QR_KEYSTORE_PASSWORD`، `QR_KEY_ALIAS` و `QR_KEY_PASSWORD` خوانده می‌شود، و بدون آن‌ها با کلید دیباگ امضا می‌شود.
+
+## پشتیبانی
+
+باگ و پیشنهاد: [Issue بسازید](https://github.com/Evilenor/LiteQR/issues). اگر LiteQR به کارتان آمد، از منوی برنامه یا [the-evilenor.vercel.app/support](https://the-evilenor.vercel.app/support) می‌توانید حمایت کنید.
+
+## مجوز
+
+LiteQR نرم‌افزار اختصاصی است. حق نشر (c) ۲۰۲۶ Evilenor. همه‌ی حقوق محفوظ است. استفاده از برنامه‌ی رسمی رایگان است، اما کپی، تغییر نام، بازتوزیع یا ادعای مالکیت مجاز نیست. سورس فقط برای شفافیت و بررسی منتشر شده، به [LICENSE](LICENSE) نگاه کنید.
+
+</div>

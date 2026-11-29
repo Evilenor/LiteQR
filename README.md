@@ -1,31 +1,143 @@
+<div align="center">
+
 # LiteQR
 
-Featherweight QR scanner + QR maker for Android. Fast, tiny, private.
+**A featherweight QR scanner and QR maker for Android.**
+Fast. Tiny. Private.
 
-- **Scan:** Camera2 preview, ZXing-core decode only, 150 ms throttle, vibrate on found code, pinch to zoom, scan from a gallery photo. Link / Wi-Fi / phone / email / contact / location / plain text, with Open / Connect / Add contact / Copy.
-- **Create:** QR by type — text, link, Wi-Fi, phone, email, contact (vCard), location — with the right form for each → QR image, save to Pictures/LiteQR or share.
-- **History:** last 200 scans, on-device only. Tap to reopen, long-press to delete.
-- **Quick access:** Quick Settings tile (pull the shade down, tap LiteQR) + in-app quick menu with the ▲ button: copy last, clear history, app settings, check for updates, donate.
-- **Self-update:** checks GitHub releases on launch (at most every 6 hours) and in the quick menu — downloads the new APK, verifies its checksum, and installs it, exactly like LiteDocs.
-- **Light:** Kotlin, minSdk 21, R8, one small dependency only — `com.google.zxing:core:3.5.3` (pure Java, no native code, no ML Kit, no CameraX, no Play Services). Target: well under 1 MB APK.
-- **Private:** no account, no sync, no analytics, no ads. Permissions: Camera + Vibrate + Wi-Fi state + Internet (update check only) + install packages (self-update) + storage write on Android 9 and older only (saving created QRs). History never leaves the device.
+[![Release](https://img.shields.io/github/v/release/Evilenor/LiteQR?style=flat-square&color=4F8EF7)](https://github.com/Evilenor/LiteQR/releases/latest)
+[![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#requirements)
+[![APK size](https://img.shields.io/badge/APK-~130%20KB-informational?style=flat-square)](#why-liteqr)
+[![Build](https://img.shields.io/github/actions/workflow/status/Evilenor/LiteQR/build-apk.yml?style=flat-square&label=build)](https://github.com/Evilenor/LiteQR/actions)
+[![License](https://img.shields.io/badge/license-proprietary-lightgrey?style=flat-square)](LICENSE)
 
-## Build
+[**Download the latest APK**](https://github.com/Evilenor/LiteQR/releases/latest) · [فارسی](README.fa.md) · [Changelog](CHANGELOG.md) · [Security](docs/SECURITY.md)
+
+<img src="docs/screenshots/result.png" width="230" alt="Scan result sheet with a clear main action">&nbsp;
+<img src="docs/screenshots/create.png" width="230" alt="Create QR with live preview">&nbsp;
+<img src="docs/screenshots/history.png" width="230" alt="On-device scan history">
+
+</div>
+
+---
+
+## Features
+
+**Scan**
+- Opens straight into the scanner. Camera2 preview with correct (non-stretched) aspect ratio on every phone.
+- Reads normal and inverted (light-on-dark) QR codes, pinch to zoom, flashlight button (shown only on phones that have a flash).
+- Scan from a gallery photo, including very large images.
+- Understands links, Wi-Fi, phone numbers, email, SMS, locations, contacts (vCard) and plain text.
+- One clear main action for each type: **Open link**, **Connect**, **Call**, **Send email**, **Open in Maps**, **Add contact**. Copy and Share are always one tap away.
+- Safety first: unencrypted (`http`) and unusual links show a warning before you can open them.
+- Text shared to LiteQR from any other app opens its result, even while LiteQR is already running.
+
+**Create**
+- Text, Link, Wi-Fi, Phone, Email, Contact and Location, each with a proper form.
+- Live preview while you type. Save to `Pictures/LiteQR` or share. Sharing never fills your gallery with duplicate images.
+
+**History**
+- Your last 200 scans, stored on the phone only. Delete one, undo, or clear everything. Can be turned off in the menu.
+
+**Everywhere you need it**
+- Quick Settings tile (Android 7+): pull the shade down, tap LiteQR, scan.
+- Edge-to-edge design that respects the status bar, navigation bar and keyboard. Dark theme, English and Persian (RTL) interface.
+- Built-in updater (checks GitHub Releases, verifies size, SHA-256 and package identity before installing).
+
+## Why LiteQR
+
+| | |
+|---|---|
+| **Tiny** | About 130 KB release APK. One dependency: [ZXing core](https://github.com/zxing/zxing) 3.5.3 (pure Java, no native code). |
+| **Private** | No account, no analytics, no ads, no sync. Scanning, creating and history never touch the network. |
+| **Dependency-free** | No ML Kit, no CameraX, no Play Services, no Compose. R8-shrunk. |
+| **Robust** | Safe camera state handling (no double-open, no leaks on pause), per-device resolution selection, unit-tested payload parsing. |
+
+## Install
+
+1. Open the [latest release](https://github.com/Evilenor/LiteQR/releases/latest) on your phone.
+2. Download **`LiteQR.apk`** and open it. Android will ask you to allow installs from your browser or file manager once.
+3. Optional: add the Quick Settings tile (pull the shade down, edit tiles, LiteQR).
+
+**Verify the download (optional).** Every release also contains `LiteQR.apk.sha256`:
 
 ```bash
-./gradlew assembleRelease lintRelease
+sha256sum -c LiteQR.apk.sha256
 ```
 
-Release signing uses `QR_KEYSTORE_*` env vars (see `.github/workflows/build-apk.yml`).
-Tag `v1.1.0` must match `versionName` in `app/build.gradle.kts`.
+On Windows PowerShell: `(Get-FileHash LiteQR.apk -Algorithm SHA256).Hash` and compare with the file.
 
-## Add it to your phone
+### Requirements
 
-Build the release APK in CI, download `LiteQR.apk` from the release, install it. The Quick Settings tile appears after you add it: pull the shade down → edit tiles → LiteQR.
+Android 5.0 (API 21) or newer. A phone with a camera.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| `CAMERA` | Live scanning. Asked on first use only. |
+| `VIBRATE` | Short vibration when a code is found. |
+| `FLASHLIGHT` | Flashlight button. |
+| `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE` | Add a scanned Wi-Fi network. |
+| `INTERNET` | Update check against GitHub Releases only. Nothing else uses the network. |
+| `REQUEST_INSTALL_PACKAGES` | Install an update you approved. |
+| `WRITE_EXTERNAL_STORAGE` (Android 9 and older) | Save a created QR to Pictures. Not requested on Android 10+. |
+
+No location, contacts, accounts or background tracking. Details in [docs/SECURITY.md](docs/SECURITY.md).
+
+## Build from source
+
+You need **JDK 17** and the **Android SDK** (platform 35, build-tools 35.0.0). Android Studio is optional.
+
+```bash
+git clone https://github.com/Evilenor/LiteQR.git
+cd LiteQR
+
+# Windows
+gradlew.bat assembleDebug testDebugUnitTest lintRelease assembleRelease
+
+# macOS / Linux
+./gradlew assembleDebug testDebugUnitTest lintRelease assembleRelease
+```
+
+Point Gradle at your SDK with `local.properties` (`sdk.dir=...`) or `ANDROID_HOME`. Outputs:
+
+- `app/build/outputs/apk/debug/app-debug.apk`
+- `app/build/outputs/apk/release/app-release.apk` (signed with the debug key unless the release key below is provided)
+
+### Release signing
+
+Release builds read these environment variables (they are GitHub Actions secrets in CI):
+
+`QR_KEYSTORE_PATH`, `QR_KEYSTORE_PASSWORD`, `QR_KEY_ALIAS`, `QR_KEY_PASSWORD`
+
+### Cutting a release
+
+1. Bump `versionCode` / `versionName` in `app/build.gradle.kts`, update [CHANGELOG.md](CHANGELOG.md) and add `release-notes/vX.Y.Z.md`.
+2. Merge to `main`, then push the tag `vX.Y.Z` (or run **Actions, Create release tag**). The tag must match `versionName`.
+3. The **Build & Release** workflow builds with lint, verifies the signature, package name, version and SHA-256, checks the signing certificate matches the previous release, and publishes `LiteQR.apk` plus `LiteQR.apk.sha256` with the release notes.
+
+## Project layout
+
+```
+app/src/main/java/com/evilenor/qr/
+  MainActivity.kt       scanner screen, menu, share-intent handling
+  CameraController.kt   Camera2 session with a safe open/close state machine
+  ResultSheet.kt        result bottom sheet and per-type actions
+  CreateActivity.kt     QR maker (7 types, live preview, save/share)
+  HistoryActivity.kt    scan history (HistoryStore.kt = on-device storage)
+  QrPayloads.kt         parsing of Wi-Fi, vCard, geo, mailto, tel, URLs
+  QrCodec.kt            ZXing encode/decode wrappers
+  update/Updater.kt     GitHub Releases self-updater
+  QrTileService.kt      Quick Settings tile
+app/src/test/           unit tests for payload parsing
+```
+
+## Support
+
+Bugs and ideas: [open an issue](https://github.com/Evilenor/LiteQR/issues). If LiteQR is useful to you, you can support its development from the app menu or at [the-evilenor.vercel.app/support](https://the-evilenor.vercel.app/support).
 
 ## License
 
 LiteQR is proprietary software. Copyright (c) 2026 Evilenor. All rights reserved.
-The source code is published for review only — see [LICENSE](LICENSE). You may use
-the official app for free, but you may not copy, rebrand, redistribute, or claim
-the work as your own.
+You may use the official app for free, but you may not copy, rebrand, redistribute or claim the work as your own. The source is published for transparency and review only, see [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE).
