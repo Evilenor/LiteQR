@@ -17,13 +17,16 @@ import java.security.MessageDigest
 
 /**
  * Self-updater backed by GitHub Releases, same as LiteDocs. The only network requests the app
- * ever makes are "GET releases/latest" and, when the user taps Update, the APK download itself.
+ * ever makes are the release check and the APK download itself.
  */
 object Updater {
 
     private const val REPO = "Evilenor/LiteQR"
-    private const val API = "https://api.github.com/repos/$REPO/releases/latest"
+    private const val API_BASE = "https://api.github.com/repos/$REPO/releases"
+    private const val DL_BASE = "https://github.com/$REPO/releases/download"
+    private const val APK_NAME = "LiteQR.apk"
     private const val UA = "LiteQR-Updater"
+    private const val MAX_APK_BYTES = 20L * 1024 * 1024
 
     class Info(
         val version: String,
@@ -97,28 +100,75 @@ object Updater {
         "0"
     }
 
-    /** Returns release info if a newer build than the installed one exists, otherwise null. Throws on network errors. */
+    /**
+     * Returns release info if a newer build than the installed one exists, otherwise null. Throws on network errors.
+     *
+     * Built to keep working when things go wrong:
+     *  1. The newest tag comes from the redirect of the public "releases/latest" page: a few hundred bytes, and
+     *     it does not use the GitHub API quota (which is shared by everyone behind the same IP address).
+     *  2. Only when that tag is newer, the release details (notes, size, checksum) are fetched from the API.
+     *  3. If the API is unavailable, the standard asset address and its .sha256 file are used instead.
+     *  4. If the redirect itself fails, the API alone is tried.
+     */
     fun check(ctx: Context): Info? {
-        val c = open(API)
+        val installed = installedVersion(ctx)
+        val tag = try { latestTag() } catch (_: IOException) { null }
+        if (tag == null) return checkViaApi("$API_BASE/latest", installed)
+        val version = tag.removePrefix("v").removePrefix("V")
+        if (version.isEmpty() || compare(version, installed) <= 0) return null
+        val viaApi = try { checkViaApi("$API_BASE/tags/$tag", installed) } catch (_: IOException) { null }
+        if (viaApi != null) return viaApi
+        return Info(
+            version = version,
+            notes = "",
+            apkUrl = "$DL_BASE/$tag/$APK_NAME",
+            size = -1,
+            sha256 = fetchSha256("$DL_BASE/$tag/$APK_NAME.sha256"),
+            pageUrl = "https://github.com/$REPO/releases/tag/$tag"
+        )
+    }
+
+    /** The tag of the newest published release, read from where "releases/latest" redirects to. */
+    private fun latestTag(): String {
+        val c = open("https://github.com/$REPO/releases/latest")
+        try {
+            c.instanceFollowRedirects = false
+            c.requestMethod = "HEAD"
+            val code = c.responseCode
+            val where = c.getHeaderField("Location")
+            if (code !in 300..399 || where == null) throw IOException("HTTP $code")
+            val tag = Uri.decode(where.substringAfterLast("/tag/", ""))
+            if (tag.isEmpty() || tag.contains('/')) throw IOException("No release")
+            return tag
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun checkViaApi(url: String, installed: String): Info? {
+        val c = open(url)
         try {
             c.setRequestProperty("Accept", "application/vnd.github+json")
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
             val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
             if (j.optBoolean("draft") || j.optBoolean("prerelease")) return null
-            val tag = j.optString("tag_name").removePrefix("v").removePrefix("V")
-            if (tag.isEmpty() || compare(tag, installedVersion(ctx)) <= 0) return null
+            val tagName = j.optString("tag_name")
+            val tag = tagName.removePrefix("v").removePrefix("V")
+            if (tag.isEmpty() || compare(tag, installed) <= 0) return null
             val assets = j.optJSONArray("assets") ?: return null
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
                 val name = a.optString("name")
                 if (!name.endsWith(".apk", ignoreCase = true)) continue
                 val digest = a.optString("digest", "")
+                val apk = a.getString("browser_download_url")
                 return Info(
                     version = tag,
                     notes = j.optString("body", "").trim(),
-                    apkUrl = a.getString("browser_download_url"),
+                    apkUrl = apk,
                     size = a.optLong("size", -1),
-                    sha256 = if (digest.startsWith("sha256:")) digest.substring(7).lowercase() else null,
+                    sha256 = if (digest.startsWith("sha256:")) digest.substring(7).lowercase()
+                    else fetchSha256("$apk.sha256"),
                     pageUrl = j.optString("html_url")
                 )
             }
@@ -126,6 +176,22 @@ object Updater {
         } finally {
             c.disconnect()
         }
+    }
+
+    /** Reads a "<hex>  name" checksum file. Null when it is missing or not a SHA-256. */
+    private fun fetchSha256(url: String): String? = try {
+        val c = open(url)
+        try {
+            if (c.responseCode != 200) null
+            else {
+                val hex = c.inputStream.bufferedReader().use { it.readText() }.trim().substringBefore(' ').lowercase()
+                if (hex.length == 64 && hex.all { it in '0'..'9' || it in 'a'..'f' }) hex else null
+            }
+        } finally {
+            c.disconnect()
+        }
+    } catch (_: IOException) {
+        null
     }
 
     /** Downloads the APK. Verifies size, SHA-256 (when GitHub provides it) and package identity. */
@@ -151,6 +217,7 @@ object Updater {
             // compatible property and keep the updater working on older devices.
             val contentLength = c.contentLength
             val total = if (contentLength > 0) contentLength.toLong() else info.size
+            if (total > MAX_APK_BYTES) throw IOException("Unexpectedly large update")
             var done = 0L
             var last = 0L
             c.inputStream.use { input ->

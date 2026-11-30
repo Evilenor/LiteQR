@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private var updChecking = false
     private var updBusy = false
     private var updCancel = false
+    private var updRetried = false
     private var pendingInstall = false
 
     /** The silent update check, deferred until the first screen is up (see onResume). */
@@ -467,8 +468,9 @@ class MainActivity : Activity() {
     private fun checkUpdate(manual: Boolean) {
         if (updBusy || updChecking) return
         val prefs = getSharedPreferences("liteqr", MODE_PRIVATE)
-        // Silent checks (on launch and when coming back to the app) run at most every 6 hours.
-        if (!manual && System.currentTimeMillis() - prefs.getLong("upd_check", 0L) < 6 * 3600_000L) return
+        // Silent checks (on launch and when coming back to the app) run at most every 10 minutes. The check is a few hundred
+        // bytes, so a release published a moment ago is seen the next time the app is opened. A failed check does not count.
+        if (!manual && System.currentTimeMillis() - prefs.getLong("upd_check", 0L) < 10 * 60_000L) return
         updChecking = true
         try {
             Thread {
@@ -481,14 +483,21 @@ class MainActivity : Activity() {
                 }
                 val found = info
                 if (!failed) {
+                    updRetried = false
                     prefs.edit().putLong("upd_check", System.currentTimeMillis()).apply()
                     if (found != null) Updater.savePending(this, found) else Updater.clearPending(this)
                 }
                 ui.post {
                     updChecking = false
                     if (isFinishing || updBusy) return@post
+                    if (failed && !manual && !updRetried) {
+                        // Offline or a hiccup: try once more shortly instead of waiting for the next launch.
+                        updRetried = true
+                        ui.postDelayed(deferredUpdateCheck, 30_000)
+                    }
                     if (found != null) {
                         showUpdate(found)
+                        if (updFile == null) startDownload(found, autoInstall = false)
                     } else if (!failed) {
                         // Nothing newer than what is installed: drop any stale bar.
                         updInfo = null
@@ -555,6 +564,15 @@ class MainActivity : Activity() {
             btnUpdate.isEnabled = false
             return
         }
+        startDownload(info, autoInstall = true)
+    }
+
+    /**
+     * Downloads the update. The APK is tiny, so it is fetched as soon as it is found ([autoInstall] false): the bar then
+     * says "Install" and one tap finishes the job. When the user taps Update, the installer opens right after the download.
+     */
+    private fun startDownload(info: Updater.Info, autoInstall: Boolean) {
+        if (updBusy) return
         updBusy = true
         updCancel = false
         btnUpdate.text = getString(R.string.update_cancel)
@@ -562,24 +580,30 @@ class MainActivity : Activity() {
         try {
             Thread {
                 var file: File? = null
-                try {
-                    file = Updater.download(
-                        this, info,
-                        { done, total ->
-                            val pct = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else 0
-                            ui.post { tvUpdate.text = getString(R.string.update_downloading, pct) }
-                        },
-                        { isFinishing || updCancel }
-                    )
-                } catch (t: Throwable) {
-                    Log.w("LiteQR", "update download failed", t)
+                // Two attempts: a flaky connection should not need a second tap.
+                for (attempt in 0 until 2) {
+                    try {
+                        file = Updater.download(
+                            this, info,
+                            { done, total ->
+                                val pct = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else 0
+                                ui.post { tvUpdate.text = getString(R.string.update_downloading, pct) }
+                            },
+                            { isFinishing || updCancel }
+                        )
+                        break
+                    } catch (t: Throwable) {
+                        Log.w("LiteQR", "update download failed (attempt ${attempt + 1})", t)
+                        if (isFinishing || updCancel) break
+                        try { Thread.sleep(1500) } catch (_: InterruptedException) { break }
+                    }
                 }
                 val done = file
                 ui.post {
                     updBusy = false
                     if (isFinishing) return@post
                     if (done == null) {
-                        if (updCancel) {
+                        if (updCancel || !autoInstall) {
                             tvUpdate.text = getString(R.string.update_available, info.version)
                         } else {
                             tvUpdate.text = getString(R.string.update_failed)
@@ -591,7 +615,7 @@ class MainActivity : Activity() {
                         tvUpdate.text = getString(R.string.update_ready, info.version)
                         btnUpdate.text = getString(R.string.update_install)
                         btnUpdate.isEnabled = true
-                        install(done)
+                        if (autoInstall) install(done)
                     }
                     updCancel = false
                 }

@@ -48,7 +48,7 @@ Fast. Tiny. Private.
 - A heart button on the scanner screen opens the support page (also in the menu).
 - Quick Settings tile (Android 7+): pull the shade down, tap LiteQR, scan.
 - Edge-to-edge design that respects the status bar, navigation bar and keyboard. Dark theme, English and Persian (RTL) interface.
-- Built-in updater (checks GitHub Releases, verifies size, SHA-256 and package identity before installing).
+- Built-in updater: checks GitHub Releases every time you open the app (a tiny request, at most every 10 minutes), downloads the new version in the background, and shows **Install** when it is ready. Verifies size, SHA-256 and package identity first, retries on a flaky connection and keeps working when the GitHub API is rate-limited.
 
 ## Why LiteQR
 

@@ -1,5 +1,9 @@
 # LiteQR Changelog
 
+## 1.4.1 - 2026-12-01
+- Updater rewritten to see new releases right away: checks every time the app is opened (at most every 10 min, was 6 hours), retries after a failed check, downloads the update in the background so the bar says Install, retries a failed download once.
+- More robust check: the newest tag is read from the public releases page (no GitHub API quota); the API and the .sha256 file are fallbacks.
+
 ## 1.4.0 - 2026-12-01
 - Adaptive scanning: whole visible picture analysed (no fixed box), scan frame sized from the screen and gliding onto the code (blue locked, green read).
 - Auto zoom on small or far QR codes (menu toggle), tap to focus, pinch zoom.
