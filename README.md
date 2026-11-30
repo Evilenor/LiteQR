@@ -25,6 +25,8 @@ Fast. Tiny. Private.
 ## Features
 
 **Scan**
+- **Adaptive scanning, no fixed box.** The whole visible picture is analysed, so a code can be anywhere on screen and any size. The frame glides onto the code it finds (white while searching, blue when locked, green when read).
+- **Auto zoom.** A small, far or hard-to-read code is zoomed in on automatically and the zoom eases back out when it leaves. Tap to focus, pinch to zoom. Auto zoom can be turned off in the menu.
 - Opens straight into the scanner. Camera2 preview with correct (non-stretched) aspect ratio on every phone.
 - Reads normal and inverted (light-on-dark) QR codes, pinch to zoom, flashlight button (shown only on phones that have a flash).
 - Scan from a gallery photo, including very large images.

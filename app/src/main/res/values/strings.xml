@@ -119,6 +119,8 @@
     <string name="act_search_web">Search the web</string>
     <string name="cd_donate">Support LiteQR</string>
 
+    <string name="auto_zoom">Auto zoom</string>
+
     <string-array name="create_types">
         <item>Text</item>
         <item>Link</item>

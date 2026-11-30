@@ -6,6 +6,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.graphics.RectF
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -75,6 +76,7 @@ class MainActivity : Activity() {
     private val unlockScan = Runnable {
         scanLocked = false
         camera.paused = false
+        overlay.reset()
     }
 
     companion object {
@@ -86,6 +88,7 @@ class MainActivity : Activity() {
         private const val MENU_SETTINGS = 3
         private const val MENU_DONATE = 4
         private const val MENU_ABOUT = 5
+        private const val MENU_AUTOZOOM = 6
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,7 +125,13 @@ class MainActivity : Activity() {
 
             override fun onCode(text: String) {
                 if (isFinishing) return
+                overlay.found()
                 handleCode(text)
+            }
+
+            override fun onTrack(box: RectF?) {
+                if (isFinishing) return
+                overlay.track(box)
             }
         })
 
@@ -147,6 +156,7 @@ class MainActivity : Activity() {
             camera.setTorch(flashOn)
             updateFlashIcon()
         }
+        camera.autoZoom = prefs().getBoolean("auto_zoom", true)
         findViewById<View>(R.id.menu_btn).setOnClickListener { showMenu(it) }
         findViewById<View>(R.id.donate_btn).setOnClickListener { openDonate() }
         findViewById<View>(R.id.btn_gallery).setOnClickListener { pickImage() }
@@ -154,15 +164,23 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.btn_history).setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
         btnUpdate.setOnClickListener { onUpdateClick() }
 
-        // Pinch to zoom while scanning.
+        // Pinch to zoom, tap to focus.
         val scale = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 camera.zoomBy(detector.scaleFactor)
                 return true
             }
         })
+        val taps = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapUp(e: android.view.MotionEvent): Boolean {
+                camera.focusAt(e.x, e.y)
+                overlay.pulse(e.x, e.y)
+                return true
+            }
+        })
         preview.setOnTouchListener { v, event ->
             scale.onTouchEvent(event)
+            if (!scale.isInProgress) taps.onTouchEvent(event)
             if (event.actionMasked == android.view.MotionEvent.ACTION_UP) v.performClick()
             true
         }
@@ -294,6 +312,7 @@ class MainActivity : Activity() {
         if (text == lastText && now - lastAt < 2000) {
             // The same code still in frame right after closing its sheet: ignore it.
             camera.paused = scanLocked
+            overlay.reset()
             return
         }
         lastText = text
@@ -398,13 +417,21 @@ class MainActivity : Activity() {
             isCheckable = true
             isChecked = HistoryStore.isEnabled(this@MainActivity)
         }
-        popup.menu.add(0, MENU_SETTINGS, 2, R.string.open_settings)
-        popup.menu.add(0, MENU_DONATE, 3, R.string.donate_button)
-        popup.menu.add(0, MENU_ABOUT, 4, R.string.about)
+        popup.menu.add(0, MENU_AUTOZOOM, 2, R.string.auto_zoom).apply {
+            isCheckable = true
+            isChecked = camera.autoZoom
+        }
+        popup.menu.add(0, MENU_SETTINGS, 3, R.string.open_settings)
+        popup.menu.add(0, MENU_DONATE, 4, R.string.donate_button)
+        popup.menu.add(0, MENU_ABOUT, 5, R.string.about)
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_UPDATE -> checkUpdate(true)
                 MENU_HISTORY_SAVE -> HistoryStore.setEnabled(this, !item.isChecked)
+                MENU_AUTOZOOM -> {
+                    camera.autoZoom = !item.isChecked
+                    prefs().edit().putBoolean("auto_zoom", camera.autoZoom).apply()
+                }
                 MENU_SETTINGS -> openAppSettings()
                 MENU_DONATE -> openDonate()
                 MENU_ABOUT -> AlertDialog.Builder(this)

@@ -7,13 +7,16 @@ import android.content.pm.PackageManager
 import android.graphics.ImageFormat
 import android.graphics.Matrix
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.params.MeteringRectangle
 import android.hardware.camera2.params.StreamConfigurationMap
 import android.media.ImageReader
 import android.os.Build
@@ -31,6 +34,12 @@ import android.view.TextureView
  *  - each start() gets a new "generation"; callbacks from an older generation close what they got
  *  - stop() waits (briefly) until the camera is really released
  * The listener is always called on the main thread.
+ *
+ * Scanning is adaptive instead of tied to a fixed box on screen:
+ *  - the whole visible picture is analysed, so a code can be anywhere on screen and at any size
+ *  - a code that is found but too small to read (or too far, or blurry) is tracked, and the camera zooms
+ *    in on it by itself; it zooms back out when the code leaves
+ *  - tapping the picture focuses there
  */
 class CameraController(
     private val context: Context,
@@ -41,6 +50,9 @@ class CameraController(
         fun onCameraReady(hasFlash: Boolean)
         fun onCameraError()
         fun onCode(text: String)
+
+        /** Outline of the code in view coordinates while a QR code is in view, null when none is. */
+        fun onTrack(box: RectF?)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -53,6 +65,9 @@ class CameraController(
     @Volatile private var previewSize: Size? = null
     @Volatile private var sensorOrientation = 90
 
+    /** Let the camera zoom in on a small code by itself (the user can turn this off in the menu). */
+    @Volatile var autoZoom = true
+
     /** While true, frames are skipped (a result is on screen). */
     @Volatile var paused = false
 
@@ -64,13 +79,30 @@ class CameraController(
     private var request: CaptureRequest.Builder? = null
     private var activeRect: Rect? = null
     private var maxZoom = 1f
-    private var zoom = 1f
+    private var maxAfRegions = 0
     private var hasFlash = false
     private var flashOn = false
     private var opening = false
     private var retries = 0
     private var lastDecodeAt = 0L
     private val decoder = QrCodec.FrameDecoder()
+
+    // Zoom: current value and target, plus the centre of the zoomed area (0..1 across the sensor).
+    private var zoom = 1f
+    private var zoomTarget = 1f
+    private var cx = 0.5f
+    private var cy = 0.5f
+    private var cxTarget = 0.5f
+    private var cyTarget = 0.5f
+    private var animating = false
+    private var autoZoomed = false
+    private var manualUntil = 0L
+    private var lastSeenAt = 0L
+    private var lastZoomDecision = 0L
+    private var trackShown = false
+
+    private val zoomStep = Runnable { animating = false; stepZoom() }
+    private val clearFocus = Runnable { releaseFocusOnCameraThread() }
 
     init {
         view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
@@ -114,11 +146,23 @@ class CameraController(
         handler?.post { flashOn = on && hasFlash; applyRequest() }
     }
 
+    /** Pinch zoom. Takes over from the automatic zoom for a few seconds. */
     fun zoomBy(factor: Float) {
         handler?.post {
             zoom = (zoom * factor).coerceIn(1f, maxZoom)
+            zoomTarget = zoom
+            if (zoom <= 1.01f) { cx = 0.5f; cy = 0.5f }
+            cxTarget = cx
+            cyTarget = cy
+            autoZoomed = false
+            manualUntil = SystemClock.elapsedRealtime() + 5000
             applyRequest()
         }
+    }
+
+    /** Tap to focus: [x], [y] are in view pixels. */
+    fun focusAt(x: Float, y: Float) {
+        handler?.post { focusOnCameraThread(x, y) }
     }
 
     private fun open() {
@@ -145,8 +189,9 @@ class CameraController(
             sensorOrientation = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
             activeRect = ch.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
             maxZoom = (ch.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f).coerceIn(1f, 8f)
+            maxAfRegions = ch.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0
             hasFlash = ch.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            zoom = 1f
+            resetZoomState()
             val size = chooseSize(map) ?: return fail(g)
             previewSize = size
 
@@ -198,6 +243,13 @@ class CameraController(
         } catch (_: RuntimeException) {
             opening = false; fail(g)
         }
+    }
+
+    private fun resetZoomState() {
+        zoom = 1f; zoomTarget = 1f
+        cx = 0.5f; cy = 0.5f; cxTarget = 0.5f; cyTarget = 0.5f
+        animating = false; autoZoomed = false
+        manualUntil = 0L; lastSeenAt = 0L; lastZoomDecision = 0L; trackShown = false
     }
 
     private fun pickCamera(mgr: CameraManager): String? {
@@ -269,16 +321,24 @@ class CameraController(
         }
     }
 
+    /** The sensor area currently shown: the whole sensor, or the zoomed part of it around (cx, cy). */
+    private fun cropRect(): RectF? {
+        val a = activeRect ?: return null
+        val w = a.width() / zoom
+        val h = a.height() / zoom
+        val left = (a.left + cx * a.width() - w / 2f).coerceIn(a.left.toFloat(), a.right - w)
+        val top = (a.top + cy * a.height() - h / 2f).coerceIn(a.top.toFloat(), a.bottom - h)
+        return RectF(left, top, left + w, top + h)
+    }
+
     private fun applyRequest() {
         val s = session ?: return
         val b = request ?: return
         try {
             b.set(CaptureRequest.FLASH_MODE, if (flashOn) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
-            val a = activeRect
-            if (a != null) {
-                val w = (a.width() / zoom).toInt()
-                val h = (a.height() / zoom).toInt()
-                b.set(CaptureRequest.SCALER_CROP_REGION, Rect(a.centerX() - w / 2, a.centerY() - h / 2, a.centerX() + w / 2, a.centerY() + h / 2))
+            val r = cropRect()
+            if (r != null) {
+                b.set(CaptureRequest.SCALER_CROP_REGION, Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()))
             }
             s.setRepeatingRequest(b.build(), null, null)
         } catch (_: Exception) {
@@ -286,19 +346,96 @@ class CameraController(
         }
     }
 
+    // ---- zoom animation (camera thread) ----
+
+    private fun kickZoom() {
+        if (!animating) stepZoom()
+    }
+
+    private fun stepZoom() {
+        val dz = zoomTarget - zoom
+        val dx = cxTarget - cx
+        val dy = cyTarget - cy
+        if (Math.abs(dz) < 0.01f && Math.abs(dx) < 0.003f && Math.abs(dy) < 0.003f) {
+            zoom = zoomTarget; cx = cxTarget; cy = cyTarget
+            applyRequest()
+            return
+        }
+        zoom += dz * 0.3f
+        cx += dx * 0.3f
+        cy += dy * 0.3f
+        applyRequest()
+        animating = true
+        handler?.postDelayed(zoomStep, 33)
+    }
+
+    // ---- frame <-> screen geometry (see ScanGeometry) ----
+
+    private fun geometry(w: Int, h: Int) =
+        ScanGeometry(sensorOrientation, w, h, view.width.toFloat(), view.height.toFloat())
+
+    private fun rectOf(a: FloatArray) = RectF(a[0], a[1], a[2], a[3])
+
+    /** Frame pixels to a point on the sensor, as 0..1 across the sensor's active area. */
+    private fun frameToSensor(fx: Float, fy: Float, w: Int, h: Int): FloatArray? {
+        val a = activeRect ?: return null
+        val r = cropRect() ?: return null
+        val e = effective(r, w, h)
+        val sx = e.left + fx / w * e.width()
+        val sy = e.top + fy / h * e.height()
+        return floatArrayOf((sx - a.left) / a.width(), (sy - a.top) / a.height())
+    }
+
+    /** The sensor delivers the largest area of the crop region that has the stream's shape, centred in it. */
+    private fun effective(r: RectF, w: Int, h: Int): RectF {
+        val ra = r.width() / r.height()
+        val oa = w.toFloat() / h
+        val ew: Float
+        val eh: Float
+        if (ra > oa) { eh = r.height(); ew = eh * oa } else { ew = r.width(); eh = ew / oa }
+        return RectF(r.centerX() - ew / 2f, r.centerY() - eh / 2f, r.centerX() + ew / 2f, r.centerY() + eh / 2f)
+    }
+
+    // ---- analysis (camera thread) ----
+
     private fun onImage(rd: ImageReader, g: Int) {
         val image = try { rd.acquireLatestImage() } catch (_: Exception) { null } ?: return
         try {
             if (g != generation || paused) return
             val now = SystemClock.elapsedRealtime()
+            zoomOutIfCodeGone(now)
             // Back off on slow phones: wait at least twice as long as the last decode took (120 to 450 ms).
             val gap = (decoder.lastMs * 2).coerceIn(120L, 450L)
             if (now - lastDecodeAt < gap) return
             lastDecodeAt = now
-            val text = decoder.decode(image) ?: return
-            if (g == generation && !paused) {
+
+            val w = image.width
+            val h = image.height
+            val geo = geometry(w, h)
+            val crop = geo.visibleCrop()
+            val scan = decoder.decode(image, crop[0], crop[1], crop[2], crop[3])
+            if (g != generation || paused) return
+
+            val text = scan?.text
+            val box = scan?.box
+            if (text != null) {
                 paused = true
-                main.post { if (g == generation) listener.onCode(text) }
+                val where = if (box != null) rectOf(geo.boxToView(box)) else null
+                main.post {
+                    if (g == generation) {
+                        listener.onTrack(where)
+                        listener.onCode(text)
+                    }
+                }
+            } else if (box != null) {
+                lastSeenAt = now
+                trackShown = true
+                val where = rectOf(geo.boxToView(box))
+                main.post { if (g == generation && !paused) listener.onTrack(where) }
+                zoomTowards(box, w, h, crop, now)
+            } else if (trackShown && now - lastSeenAt > 600) {
+                trackShown = false
+                main.post { if (g == generation && !paused) listener.onTrack(null) }
             }
         } catch (_: Exception) {
             // A bad frame must never take the app down.
@@ -307,7 +444,99 @@ class CameraController(
         }
     }
 
+    /**
+     * A QR code that is found but too small in the picture is zoomed in on (so it can be read from where
+     * the user stands); one that fills the picture to the edges is eased back out.
+     */
+    private fun zoomTowards(box: FloatArray, w: Int, h: Int, crop: IntArray, now: Long) {
+        if (!autoZoom || now < manualUntil || now - lastZoomDecision < 400) return
+        if (Math.abs(zoomTarget - zoom) > 0.05f) return // still moving from the last decision
+        val side = maxOf(box[2] - box[0], box[3] - box[1])
+        val shown = minOf(crop[2], crop[3]).toFloat()
+        if (side <= 0f || shown <= 0f) return
+        val ratio = side / shown
+        val wanted = when {
+            ratio < 0.28f -> zoom * (0.5f / ratio)
+            ratio > 0.9f && zoom > 1f -> zoom * (0.7f / ratio)
+            else -> return
+        }
+        val t = wanted.coerceIn(1f, minOf(maxZoom, 4f))
+        if (Math.abs(t - zoom) < zoom * 0.08f) return
+        lastZoomDecision = now
+        zoomTarget = t
+        if (t <= 1.02f) {
+            cxTarget = 0.5f; cyTarget = 0.5f
+        } else {
+            val c = frameToSensor((box[0] + box[2]) / 2f, (box[1] + box[3]) / 2f, w, h)
+            if (c != null) { cxTarget = c[0].coerceIn(0f, 1f); cyTarget = c[1].coerceIn(0f, 1f) }
+        }
+        autoZoomed = t > 1.02f
+        kickZoom()
+    }
+
+    private fun zoomOutIfCodeGone(now: Long) {
+        if (autoZoomed && zoom > 1.02f && now > manualUntil && now - lastSeenAt > 2500) {
+            zoomTarget = 1f
+            cxTarget = 0.5f; cyTarget = 0.5f
+            autoZoomed = false
+            kickZoom()
+        }
+    }
+
+    // ---- tap to focus (camera thread) ----
+
+    private fun focusOnCameraThread(vx: Float, vy: Float) {
+        val s = session ?: return
+        val b = request ?: return
+        val a = activeRect ?: return
+        val size = previewSize ?: return
+        if (maxAfRegions <= 0) return
+        val w = size.width
+        val h = size.height
+        val f = FloatArray(2)
+        geometry(w, h).viewToFrame(vx, vy, f)
+        val c = frameToSensor(f[0].coerceIn(0f, w.toFloat()), f[1].coerceIn(0f, h.toFloat()), w, h) ?: return
+        val half = (a.width() * 0.07f).toInt()
+        val x = (a.left + c[0] * a.width()).toInt()
+        val y = (a.top + c[1] * a.height()).toInt()
+        val area = Rect(
+            (x - half).coerceAtLeast(a.left), (y - half).coerceAtLeast(a.top),
+            (x + half).coerceAtMost(a.right - 1), (y + half).coerceAtMost(a.bottom - 1)
+        )
+        if (area.width() <= 0 || area.height() <= 0) return
+        try {
+            val region = arrayOf(MeteringRectangle(area, MeteringRectangle.METERING_WEIGHT_MAX - 1))
+            b.set(CaptureRequest.CONTROL_AF_REGIONS, region)
+            b.set(CaptureRequest.CONTROL_AE_REGIONS, region)
+            b.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_START)
+            s.capture(b.build(), null, handler)
+            b.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_IDLE)
+            applyRequest()
+            handler?.removeCallbacks(clearFocus)
+            handler?.postDelayed(clearFocus, 3000)
+        } catch (_: Exception) {
+            // Focus is a nicety: ignore devices that refuse it.
+        }
+    }
+
+    private fun releaseFocusOnCameraThread() {
+        val s = session ?: return
+        val b = request ?: return
+        try {
+            b.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_CANCEL)
+            s.capture(b.build(), null, handler)
+            b.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_IDLE)
+            b.set(CaptureRequest.CONTROL_AF_REGIONS, null)
+            b.set(CaptureRequest.CONTROL_AE_REGIONS, null)
+            applyRequest()
+        } catch (_: Exception) {
+        }
+    }
+
     private fun releaseStreams() {
+        handler?.removeCallbacks(zoomStep)
+        handler?.removeCallbacks(clearFocus)
+        animating = false
         try { session?.close() } catch (_: Exception) {}
         session = null
         try { reader?.close() } catch (_: Exception) {}
@@ -338,12 +567,9 @@ class CameraController(
         val vw = view.width.toFloat()
         val vh = view.height.toFloat()
         if (vw <= 0f || vh <= 0f) return
-        val rotated = sensorOrientation % 180 != 0 // portrait phone, landscape sensor
-        val cw = (if (rotated) size.height else size.width).toFloat()
-        val ch = (if (rotated) size.width else size.height).toFloat()
-        val s = maxOf(vw / cw, vh / ch)
+        val g = geometry(size.width, size.height)
         val m = Matrix()
-        m.setScale(s * cw / vw, s * ch / vh, vw / 2f, vh / 2f)
+        m.setScale(g.scale * g.uprightW / vw, g.scale * g.uprightH / vh, vw / 2f, vh / 2f)
         view.setTransform(m)
     }
 }

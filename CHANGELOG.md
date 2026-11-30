@@ -1,5 +1,10 @@
 # LiteQR Changelog
 
+## 1.4.0 - 2026-12-01
+- Adaptive scanning: whole visible picture analysed (no fixed box), scan frame sized from the screen and gliding onto the code (blue locked, green read).
+- Auto zoom on small or far QR codes (menu toggle), tap to focus, pinch zoom.
+- Unreadable-but-located codes are tracked; only the on-screen part of the frame is analysed. 26 unit tests.
+
 ## 1.3.0 - 2026-11-29
 - Barcode support: EAN-13/8, UPC-A/E, Code 128, Code 39, ITF, Codabar, Data Matrix and Aztec, from camera and gallery, including sideways barcodes. Product barcodes get a Search-the-web action.
 - Lighter per-frame decoding with adaptive back-off for modest phones.

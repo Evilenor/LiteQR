@@ -71,7 +71,7 @@ class BarcodeDecodeTest {
         val decoder = QrCodec.FrameDecoder()
         var found: String? = null
         for (i in 0 until 6) {
-            found = decoder.decodeLuma(luma, img.w, img.h)
+            found = decoder.decodeLuma(luma, img.w, img.h)?.text
             if (found != null) break
         }
         assertEquals("5901234123457", found)
@@ -85,7 +85,7 @@ class BarcodeDecodeTest {
         val decoder = QrCodec.FrameDecoder()
         var found: String? = null
         for (i in 0 until 6) {
-            found = decoder.decodeLuma(luma, img.w, img.h)
+            found = decoder.decodeLuma(luma, img.w, img.h)?.text
             if (found != null) break
         }
         assertEquals("hello", found)
@@ -102,5 +102,50 @@ class BarcodeDecodeTest {
         assertEquals(QrPayloads.KIND_PRODUCT, QrPayloads.kindOf("5901234123457"))
         assertEquals(QrPayloads.KIND_TEXT, QrPayloads.kindOf("5901234123458"))
         assertNotNull(QrPayloads.kindOf("hello"))
+    }
+
+    private fun lumaOf(img: Img) = ByteArray(img.w * img.h) { i -> (img.pixels[i] and 0xFF).toByte() }
+
+    /** Paints a white square over the middle of a QR so it cannot be decoded, but its three finder patterns stay. */
+    private fun damaged(): Img {
+        val m = write(BarcodeFormat.QR_CODE, "https://example.com/some/longer/address?x=1234567890", 300, 300)
+        val img = render(m, pad = 100)
+        val from = 100 + 88
+        val to = 100 + 300 - 88
+        for (y in from until to) for (x in from until to) img.pixels[y * img.w + x] = -0x1
+        return img
+    }
+
+    @Test
+    fun locatesAQrCodeThatCannotBeReadYet() {
+        val img = damaged()
+        val decoder = QrCodec.FrameDecoder()
+        var scan: Scan? = null
+        for (i in 0 until 3) scan = decoder.decodeLuma(lumaOf(img), img.w, img.h)
+        val s = scan!!
+        assertEquals(null, s.text)
+        val box = s.box!!
+        // The code (with its quiet zone) spans 100..400 in both axes, so the code itself is about 130..370.
+        assertTrue("left ${box[0]}", box[0] in 105f..155f)
+        assertTrue("top ${box[1]}", box[1] in 105f..155f)
+        assertTrue("right ${box[2]}", box[2] in 345f..395f)
+        assertTrue("bottom ${box[3]}", box[3] in 345f..395f)
+    }
+
+    @Test
+    fun readableCodeReportsItsBoxToo() {
+        val img = render(write(BarcodeFormat.QR_CODE, "hello", 260, 260), pad = 150)
+        val s = QrCodec.FrameDecoder().decodeLuma(lumaOf(img), img.w, img.h)!!
+        assertEquals("hello", s.text)
+        val box = s.box!!
+        assertTrue("left ${box[0]}", box[0] in 170f..215f)
+        assertTrue("right ${box[2]}", box[2] in 355f..400f)
+    }
+
+    @Test
+    fun emptyFrameFindsNothing() {
+        val d = QrCodec.FrameDecoder()
+        val luma = ByteArray(640 * 480) { -1 }
+        for (i in 0 until 4) assertEquals(null, d.decodeLuma(luma, 640, 480))
     }
 }
