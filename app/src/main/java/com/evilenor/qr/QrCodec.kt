@@ -3,6 +3,7 @@ package com.evilenor.qr
 
 import android.graphics.Bitmap
 import android.media.Image
+import android.util.Log
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -49,6 +50,10 @@ object QrCodec {
     private fun hints(hard: Boolean): Map<DecodeHintType, Any> {
         val h = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java)
         h[DecodeHintType.POSSIBLE_FORMATS] = FORMATS
+        // No CHARACTER_SET hint on purpose: ZXing guesses the encoding from the bytes
+        // (valid UTF-8 is detected, anything else falls back to ISO-8859-1). Forcing UTF-8
+        // here mis-decodes legacy Latin-1 codes that carry no ECI segment ("café" -> "caf�").
+        // Codes our own encoder writes carry an ECI 26 segment, so they still decode as UTF-8.
         if (hard) h[DecodeHintType.TRY_HARDER] = true
         return h
     }
@@ -82,7 +87,7 @@ object QrCodec {
         )
     }
 
-    /** Box for a decoded 2D code, null for 1D barcodes (their result points are not a box). */
+    /** Box for a decoded code. 1D barcodes carry two result points along the decoded row: the box is that row, widened across its short axis so the camera can centre on it and zoom. */
     private fun boxOf(r: Result): FloatArray? {
         val p = r.resultPoints ?: return null
         return when (r.barcodeFormat) {
@@ -90,7 +95,16 @@ object QrCodec {
             BarcodeFormat.DATA_MATRIX, BarcodeFormat.AZTEC -> if (p.isNotEmpty()) floatArrayOf(
                 p.minOf { it.x }, p.minOf { it.y }, p.maxOf { it.x }, p.maxOf { it.y }
             ) else null
-            else -> null
+            else -> if (p.size >= 2) {
+                val minX = p.minOf { it.x }
+                val maxX = p.maxOf { it.x }
+                val minY = p.minOf { it.y }
+                val maxY = p.maxOf { it.y }
+                val w = maxX - minX
+                val h = maxY - minY
+                if (w >= h) floatArrayOf(minX, minY - w * 0.125f, maxX, maxY + w * 0.125f)
+                else floatArrayOf(minX - h * 0.125f, minY, maxX + h * 0.125f, maxY)
+            } else null
         }
     }
 
@@ -113,16 +127,19 @@ object QrCodec {
         private val dataMatrix = DataMatrixReader()
         private val aztec = AztecReader()
 
+        fun read(source: LuminanceSource, hard: Boolean, deep: Boolean, locate: Boolean = false): Hit? =
+            read(BinaryBitmap(HybridBinarizer(source)), hard, deep, locate)
+
         /**
          * QR and 1D barcodes. With [deep], Data Matrix and Aztec too. With [locate], a QR code that could not
-         * be decoded is still located (result has a box but no text).
+         * be decoded is still located (result has a box but no text). Pass a shared [bmp] when several
+         * passes run on the same image: the black matrix is computed once, not once per pass.
          */
-        fun read(source: LuminanceSource, hard: Boolean, deep: Boolean, locate: Boolean = false): Hit? {
-            val bmp = BinaryBitmap(HybridBinarizer(source))
+        fun read(bmp: BinaryBitmap, hard: Boolean, deep: Boolean, locate: Boolean = false): Hit? {
             val h = if (hard) HARD else FAST
             attempt(qr, bmp, h)?.let { return Hit(it.text, boxOf(it)) }
             val box = if (locate) locateQr(bmp, h) else null
-            attempt(oneD, bmp, h)?.let { return Hit(it.text, null) }
+            attempt(oneD, bmp, h)?.let { return Hit(it.text, boxOf(it)) }
             if (deep) {
                 attempt(dataMatrix, bmp, h)?.let { return Hit(it.text, boxOf(it)) }
                 attempt(aztec, bmp, h)?.let { return Hit(it.text, boxOf(it)) }
@@ -158,6 +175,7 @@ object QrCodec {
         private var luma = ByteArray(0)
         private var turned = ByteArray(0)
         private var frames = 0
+        private var loggedStride = false
 
         /** How long the last decode took; the camera uses it to back off on slow phones. */
         @Volatile var lastMs = 0L
@@ -177,20 +195,37 @@ object QrCodec {
             val t = top.coerceIn(0, height - 1)
             val w = cw.coerceIn(1, width - l)
             val h = ch.coerceIn(1, height - t)
-            if (luma.size != w * h) luma = ByteArray(w * h)
+            // The Y buffer can be shorter than rowStride * height on some devices: narrow the window
+            // instead of failing the whole frame, and say so once instead of failing silently.
+            val avail = src.limit() - (t * rowStride + l)
+            val w2 = if (avail < w) avail.coerceAtLeast(1) else w
+            if (w2 < w && !loggedStride) {
+                loggedStride = true
+                Log.w("LiteQR", "camera frame window overruns the Y buffer; narrowing the scan window")
+            }
+            if (luma.size != w2 * h) luma = ByteArray(w2 * h)
             val out = luma
             // Y plane has pixelStride 1. Copy only the window, row by row, so a padded rowStride never skews it.
             for (row in 0 until h) {
                 val pos = (t + row) * rowStride + l
-                if (pos + w > src.limit()) return null
+                if (pos + w2 > src.limit()) {
+                    if (!loggedStride) {
+                        loggedStride = true
+                        Log.w("LiteQR", "camera frame row overruns the Y buffer; skipping frame")
+                    }
+                    return null
+                }
                 src.position(pos)
-                src.get(out, row * w, w)
+                src.get(out, row * w2, w2)
             }
-            val s = decodeLuma(out, w, h) ?: return null
+            val s = decodeLuma(out, w2, h) ?: return null
             val b = s.box
             if (b != null) {
-                b[0] += l; b[2] += l
-                b[1] += t; b[3] += t
+                // Clamp to the frame: qrBox can overshoot when a finder pattern sits at the edge.
+                b[0] = (b[0] + l).coerceIn(0f, width.toFloat())
+                b[2] = (b[2] + l).coerceIn(0f, width.toFloat())
+                b[1] = (b[1] + t).coerceIn(0f, height.toFloat())
+                b[3] = (b[3] + t).coerceIn(0f, height.toFloat())
             }
             return s
         }
@@ -201,9 +236,12 @@ object QrCodec {
             try {
                 val n = frames++
                 val source = PlanarYUVLuminanceSource(y, width, height, 0, 0, width, height, false)
+                // One binarizer for the normal and hard passes on this frame: the black matrix is
+                // computed once, not once per pass.
+                val bmp = BinaryBitmap(HybridBinarizer(source))
                 var box: FloatArray? = null
 
-                engine.read(source, hard = false, deep = false, locate = true)?.let {
+                engine.read(bmp, hard = false, deep = false, locate = true)?.let {
                     if (it.text != null) return Scan(it.text, it.box)
                     box = it.box
                 }
@@ -214,10 +252,14 @@ object QrCodec {
                     engine.readOneD(rotated, hard = true)?.let { return Scan(it, null) }
                 }
                 if (n % 3 == 0) {
-                    engine.read(source.invert(), hard = false, deep = false)?.let { if (it.text != null) return Scan(it.text, it.box) }
+                    // Inverted codes get the hard pass too: a small, blurry light-on-dark QR needs both.
+                    engine.read(source.invert(), hard = true, deep = false, locate = box == null)?.let {
+                        if (it.text != null) return Scan(it.text, it.box)
+                        if (box == null) box = it.box
+                    }
                 }
                 if (n % 3 == 1) {
-                    engine.read(source, hard = true, deep = true, locate = box == null)?.let {
+                    engine.read(bmp, hard = true, deep = true, locate = box == null)?.let {
                         if (it.text != null) return Scan(it.text, it.box)
                         if (box == null) box = it.box
                     }
@@ -249,7 +291,9 @@ object QrCodec {
         val turned = ByteArray(luma.size)
         rotate90(luma, w, 0, 0, w, h, turned)
         val rotated = PlanarYUVLuminanceSource(turned, h, w, 0, 0, h, w, false)
-        return engine.readOneD(rotated, hard = true)
+        engine.readOneD(rotated, hard = true)?.let { return it }
+        // An inverted 1D barcode photographed at 90 degrees matches none of the attempts above.
+        return engine.readOneD(rotated.invert(), hard = true)
     }
 
     /** Encode text as a black-on-white QR bitmap with a proper quiet zone. Null when the text is too long. */

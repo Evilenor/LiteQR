@@ -2,6 +2,7 @@
 package com.evilenor.qr
 
 import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
 import com.google.zxing.common.BitMatrix
 import org.junit.Assert.assertEquals
@@ -89,6 +90,69 @@ class BarcodeDecodeTest {
             if (found != null) break
         }
         assertEquals("hello", found)
+    }
+
+    /** A 3x3 box blur over luma, as a stand-in for a slightly out-of-focus camera frame. */
+    private fun blur(luma: ByteArray, w: Int, h: Int): ByteArray {
+        val out = ByteArray(luma.size)
+        for (y in 0 until h) for (x in 0 until w) {
+            var sum = 0
+            var n = 0
+            for (dy in -1..1) for (dx in -1..1) {
+                val xx = x + dx
+                val yy = y + dy
+                if (xx in 0 until w && yy in 0 until h) {
+                    sum += luma[yy * w + xx].toInt() and 0xFF
+                    n++
+                }
+            }
+            out[y * w + x] = (sum / n).toByte()
+        }
+        return out
+    }
+
+    @Test
+    fun cameraFrameDecoderReadsSmallBlurryInvertedQr() {
+        // Dense, small, blurred and light-on-dark: the fast inverted pass cannot read it,
+        // only the inverted TRY_HARDER pass can. Without that combination this never decodes.
+        val m = write(BarcodeFormat.QR_CODE, "https://example.com/some/longer/address?x=1234567890", 160, 160)
+        val img = render(m, pad = 20)
+        val inverted = ByteArray(img.w * img.h) { i -> (255 - (img.pixels[i] and 0xFF)).toByte() }
+        val blurred = blur(inverted, img.w, img.h)
+        val decoder = QrCodec.FrameDecoder()
+        var found: String? = null
+        for (i in 0 until 9) {
+            found = decoder.decodeLuma(blurred, img.w, img.h)?.text
+            if (found != null) break
+        }
+        assertEquals("https://example.com/some/longer/address?x=1234567890", found)
+    }
+
+    @Test
+    fun persianQrRoundTrips() {
+        val hints = mapOf(EncodeHintType.CHARACTER_SET to "UTF-8")
+        val m = MultiFormatWriter().encode("سلام دنیا", BarcodeFormat.QR_CODE, 300, 300, hints)
+        assertEquals("سلام دنیا", decode(render(m)))
+    }
+
+    @Test
+    fun latin1QrRoundTrips() {
+        // A legacy ISO-8859-1 code carries no ECI segment (no charset hint at write time):
+        // its bytes must survive the decode instead of turning into replacement characters.
+        val m = MultiFormatWriter().encode("café naïve", BarcodeFormat.QR_CODE, 300, 300)
+        assertEquals("café naïve", decode(render(m)))
+    }
+
+    @Test
+    fun oneDBarcodeReportsItsBox() {
+        val img = render(write(BarcodeFormat.CODE_128, "LiteQR-2026", 500, 160), pad = 60)
+        val s = QrCodec.FrameDecoder().decodeLuma(lumaOf(img), img.w, img.h)!!
+        assertEquals("LiteQR-2026", s.text)
+        val box = s.box!!
+        // The barcode spans most of the image width; the box is the row, widened across its short axis.
+        assertTrue("width ${box[2] - box[0]}", box[2] - box[0] > 300f)
+        assertTrue("height ${box[3] - box[1]}", box[3] - box[1] > 10f)
+        assertTrue("box is wider than tall", box[2] - box[0] > box[3] - box[1])
     }
 
     @Test
