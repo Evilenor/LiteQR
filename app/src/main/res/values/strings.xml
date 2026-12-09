@@ -86,6 +86,10 @@
     <string name="cancel">Cancel</string>
     <string name="deleted">Deleted</string>
     <string name="undo">Undo</string>
+    <string name="history_off_title">Turn off history?</string>
+    <string name="history_off_message">Your saved scans will be deleted from this phone.</string>
+    <string name="turn_off">Turn off</string>
+    <string name="history_meta">%1$s  ·  %2$s</string>
 
     <!-- Create -->
     <string name="create_title">Create a QR code</string>

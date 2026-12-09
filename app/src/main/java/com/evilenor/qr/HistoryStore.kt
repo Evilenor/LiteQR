@@ -36,7 +36,10 @@ object HistoryStore {
                 out.add(Item(t, o.optLong("time"), o.optString("k", kindOf(t))))
             }
         } catch (_: Exception) {
-            // Corrupt data: start fresh instead of crashing.
+            // Corrupt data: drop it instead of crashing, and do not keep re-reading
+            // the same broken blob on every screen open.
+            prefs(ctx).edit().remove(KEY).apply()
+            return mutableListOf()
         }
         return out
     }
@@ -59,6 +62,14 @@ object HistoryStore {
             list.removeAt(index)
             save(ctx, list)
         }
+    }
+
+    /** Puts an entry back at its old position (delete undo). Newer entries keep their place. */
+    @Synchronized
+    fun insertAt(ctx: Context, index: Int, item: Item) {
+        val list = load(ctx)
+        list.add(index.coerceIn(0, list.size), item)
+        save(ctx, list)
     }
 
     @Synchronized

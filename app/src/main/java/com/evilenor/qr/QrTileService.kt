@@ -22,16 +22,25 @@ class QrTileService : TileService() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             putExtra("from_tile", true)
         }
-        try {
-            if (Build.VERSION.SDK_INT >= 34) {
-                val pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-                startActivityAndCollapse(pi)
-            } else {
-                @Suppress("DEPRECATION")
-                startActivityAndCollapse(intent)
+        val launch = {
+            try {
+                if (Build.VERSION.SDK_INT >= 34) {
+                    val pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+                    startActivityAndCollapse(pi)
+                } else {
+                    @Suppress("DEPRECATION")
+                    startActivityAndCollapse(intent)
+                }
+            } catch (_: Exception) {
+                startActivity(intent)
             }
-        } catch (_: Exception) {
-            startActivity(intent)
+        }
+        if (isLocked) {
+            // Locked: let the system show the lock screen and only then launch.
+            // The tile never bypasses the lock screen.
+            unlockAndRun(launch)
+        } else {
+            launch()
         }
     }
 }

@@ -50,10 +50,13 @@ object Ui {
 
     /** Pads [root] by the system bars so plain content never hides under them. */
     fun padForBars(root: View) {
-        val l = root.paddingLeft
-        val t = root.paddingTop
-        val r = root.paddingRight
-        val b = root.paddingBottom
-        insets(root) { il, itop, ir, ib -> root.setPadding(l + il, t + itop, r + ir, b + ib) }
+        // The listener runs again after rotation and other config changes;
+        // remember the original padding once so the bars are never added twice.
+        val base = (root.getTag() as? IntArray)
+            ?: intArrayOf(root.paddingLeft, root.paddingTop, root.paddingRight, root.paddingBottom)
+                .also { root.setTag(it) }
+        insets(root) { il, itop, ir, ib ->
+            root.setPadding(base[0] + il, base[1] + itop, base[2] + ir, base[3] + ib)
+        }
     }
 }

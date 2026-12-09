@@ -466,7 +466,22 @@ class MainActivity : Activity() {
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_UPDATE -> checkUpdate(true)
-                MENU_HISTORY_SAVE -> HistoryStore.setEnabled(this, !item.isChecked)
+                MENU_HISTORY_SAVE -> {
+                    if (item.isChecked) {
+                        // Turning history off also deletes the saved scans, so ask first.
+                        AlertDialog.Builder(this)
+                            .setTitle(R.string.history_off_title)
+                            .setMessage(R.string.history_off_message)
+                            .setNegativeButton(R.string.cancel, null)
+                            .setPositiveButton(R.string.turn_off) { _, _ ->
+                                HistoryStore.clear(this)
+                                HistoryStore.setEnabled(this, false)
+                            }
+                            .show()
+                    } else {
+                        HistoryStore.setEnabled(this, true)
+                    }
+                }
                 MENU_AUTOZOOM -> {
                     camera.autoZoom = !item.isChecked
                     prefs().edit().putBoolean("auto_zoom", camera.autoZoom).apply()
@@ -677,7 +692,7 @@ class MainActivity : Activity() {
         try {
             startActivity(Updater.installIntent(f))
         } catch (_: Exception) {
-            Ui.toast(this, R.string.update_failed)
+            Ui.toast(this, R.string.update_install_failed)
         }
     }
 }

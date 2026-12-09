@@ -20,6 +20,9 @@ class HistoryActivity : Activity() {
     private lateinit var list: ListView
     private lateinit var empty: View
     private lateinit var clearBtn: View
+    private lateinit var undoBar: View
+    private var pendingUndo: Pair<Int, HistoryStore.Item>? = null
+    private val hideUndo = Runnable { if (::undoBar.isInitialized) undoBar.visibility = View.GONE }
 
     private val adapter = object : BaseAdapter() {
         override fun getCount() = items.size
@@ -29,19 +32,27 @@ class HistoryActivity : Activity() {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val v = convertView ?: LayoutInflater.from(this@HistoryActivity).inflate(R.layout.item_history, parent, false)
             val item = items[position]
-            v.findViewById<TextView>(R.id.h_text).text = item.text.trim()
-            val time = DateUtils.formatDateTime(
-                this@HistoryActivity, item.time,
-                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
-            )
-            v.findViewById<TextView>(R.id.h_meta).text = getString(kindLabel(item.kind)) + "  \u00B7  " + time
+            // Wi-Fi rows show the password masked, like the result sheet does.
+            v.findViewById<TextView>(R.id.h_text).text = QrPayloads.maskWifiPassword(item.text.trim())
+            // Entries saved before timestamps existed carry time 0; showing
+            // "Jan 1970" for them would be a lie, so the date is left off.
+            val meta = getString(kindLabel(item.kind))
+            if (item.time > 0) {
+                val time = DateUtils.formatDateTime(
+                    this@HistoryActivity, item.time,
+                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
+                )
+                v.findViewById<TextView>(R.id.h_meta).text = getString(R.string.history_meta, meta, time)
+            } else {
+                v.findViewById<TextView>(R.id.h_meta).text = meta
+            }
             v.findViewById<ImageButton>(R.id.h_delete).setOnClickListener {
                 // Delete by what the row shows now, not by a position captured earlier.
                 val index = items.indexOf(item)
                 if (index >= 0) {
                     HistoryStore.removeAt(this@HistoryActivity, index)
                     reload()
-                    Ui.toast(this@HistoryActivity, R.string.deleted)
+                    showUndo(index, item)
                 }
             }
             return v
@@ -70,6 +81,15 @@ class HistoryActivity : Activity() {
         list = findViewById(R.id.history_list)
         empty = findViewById(R.id.empty_view)
         clearBtn = findViewById(R.id.clear_btn)
+        undoBar = findViewById(R.id.undo_bar)
+        findViewById<View>(R.id.undo_btn).setOnClickListener {
+            pendingUndo?.let { (index, item) ->
+                HistoryStore.insertAt(this, index, item)
+                pendingUndo = null
+                undoBar.visibility = View.GONE
+                reload()
+            }
+        }
         list.adapter = adapter
         list.setOnItemClickListener { _, _, position, _ ->
             if (position in items.indices) ResultSheet.show(this, items[position].text)
@@ -82,7 +102,16 @@ class HistoryActivity : Activity() {
         reload()
     }
 
+    /** Shows the lightweight undo bar for a few seconds after a delete (no Snackbar dependency). */
+    private fun showUndo(index: Int, item: HistoryStore.Item) {
+        pendingUndo = index to item
+        undoBar.visibility = View.VISIBLE
+        undoBar.removeCallbacks(hideUndo)
+        undoBar.postDelayed(hideUndo, 4000)
+    }
+
     private fun reload() {
+        undoBar.visibility = View.GONE
         items = HistoryStore.load(this)
         adapter.notifyDataSetChanged()
         val none = items.isEmpty()

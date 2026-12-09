@@ -41,8 +41,17 @@ class QrShareProvider : ContentProvider() {
         return ParcelFileDescriptor.open(fileFor(uri), ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
-    override fun getType(uri: Uri): String =
-        if (uri.pathSegments.firstOrNull() == "qr") "image/png" else "application/vnd.android.package-archive"
+    override fun getType(uri: Uri): String? {
+        // Only answer for files that actually exist; a made-up URI must not claim
+        // to be an APK (or a PNG) and get handed to the installer or the share sheet.
+        try {
+            fileFor(uri)
+        } catch (_: Exception) {
+            return null
+        }
+        return if (uri.pathSegments.firstOrNull() == "qr") "image/png"
+        else "application/vnd.android.package-archive"
+    }
 
     override fun query(
         uri: Uri, projection: Array<out String>?, selection: String?,
