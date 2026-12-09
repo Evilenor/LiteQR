@@ -22,8 +22,15 @@ object QrPayloads {
     const val KIND_PRODUCT = "product"
     const val KIND_TEXT = "text"
 
+    /** A schemeless "example.com" or "www.example.com/path": a bare domain the user expects to open. */
+    private val BARE_DOMAIN = Regex(
+        "^(www\\.)?[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*" +
+            "\\.[A-Za-z]{2,}(:\\d{1,5})?([/?#]\\S*)?$"
+    )
+
     fun kindOf(text: String): String {
-        val t = text.trimStart()
+        // Some generators prefix the payload with a byte-order mark; it is not whitespace, so strip it first.
+        val t = text.trimStart().trimStart('\uFEFF')
         return when {
             t.startsWith("http://", true) || t.startsWith("https://", true) -> KIND_URL
             t.startsWith("WIFI:", true) -> KIND_WIFI
@@ -33,8 +40,15 @@ object QrPayloads {
             t.startsWith("geo:", true) -> KIND_GEO
             t.startsWith("BEGIN:VCARD", true) -> KIND_CONTACT
             isGtin(t.trim()) -> KIND_PRODUCT
+            isBareDomain(t.trim()) -> KIND_URL
             else -> KIND_TEXT
         }
+    }
+
+    /** True for a bare domain (no spaces, a letter TLD): "example.com", "www.example.com/a?b=c". */
+    fun isBareDomain(s: String): Boolean {
+        if (s.isEmpty() || s.any { it.isWhitespace() }) return false
+        return BARE_DOMAIN.matches(s)
     }
 
     /** True for a retail barcode number (GTIN-8/12/13/14) whose check digit is correct. */
@@ -59,11 +73,41 @@ object QrPayloads {
     fun urlRisk(text: String): Int {
         val t = text.trim()
         val uri = try { URI(t) } catch (_: Exception) { return URL_SUSPICIOUS }
-        val host = uri.host?.lowercase(Locale.ROOT) ?: return URL_SUSPICIOUS
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        if (scheme != "http" && scheme != "https") return URL_SUSPICIOUS
+        // java.net.URI keeps the brackets on an IPv6 literal ("[::1]"); strip them for the checks below.
+        val host = uri.host?.lowercase(Locale.ROOT)?.removeSurrounding("[", "]") ?: return URL_SUSPICIOUS
         if (uri.rawUserInfo != null) return URL_SUSPICIOUS
         if (host.split('.').any { it.startsWith("xn--") }) return URL_SUSPICIOUS
-        if (Regex("^\\d{1,3}(\\.\\d{1,3}){3}$").matches(host)) return URL_SUSPICIOUS
-        return if (uri.scheme.equals("http", true)) URL_HTTP else URL_OK
+        // A raw IP host is a classic phishing disguise — unless it is a private/local address
+        // (a home router or a local service), which is not a phishing signal.
+        if (isIpLiteral(host) && !isPrivateOrLocalIp(host)) return URL_SUSPICIOUS
+        return if (scheme == "http") URL_HTTP else URL_OK
+    }
+
+    /** True for IP-literal hosts in any form browsers accept: dotted-decimal, hex, octal, decimal, IPv6. */
+    fun isIpLiteral(host: String): Boolean {
+        val h = host.lowercase(Locale.ROOT)
+        if (h.contains(':')) return true // IPv6 literal (brackets stripped in urlRisk)
+        if (h.matches(Regex("^\\d+$"))) return true // single decimal integer, e.g. 2130706433
+        val parts = h.split('.')
+        if (parts.size == 4) {
+            // Each octet may be decimal, hex (0x7f) or octal (0177).
+            if (parts.all { it.matches(Regex("^(0x[0-9a-f]+|0[0-7]+|[0-9]+)$")) }) return true
+        }
+        return false
+    }
+
+    /** RFC 1918 / loopback / link-local addresses (home routers, local services). */
+    fun isPrivateOrLocalIp(host: String): Boolean {
+        val h = host.lowercase(Locale.ROOT)
+        if (h.contains(':')) return h == "::1" || h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd")
+        val parts = h.split('.')
+        if (parts.size != 4) return false
+        val n = parts.map { it.toIntOrNull() ?: return false }
+        if (n.any { it < 0 || it > 255 }) return false
+        return n[0] == 10 || n[0] == 127 || (n[0] == 172 && n[1] in 16..31) ||
+            (n[0] == 192 && n[1] == 168) || (n[0] == 169 && n[1] == 254)
     }
 
     // ---- Wi-Fi ----
@@ -125,6 +169,21 @@ object QrPayloads {
         return parts
     }
 
+    /** Splits on [sep] but not on an escaped "\;" so values containing it survive. */
+    private fun splitUnescaped(s: String, sep: Char): List<String> {
+        val parts = ArrayList<String>()
+        val sb = StringBuilder()
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '\\' && i + 1 < s.length) { sb.append(c).append(s[i + 1]); i += 2 }
+            else if (c == sep) { parts.add(sb.toString()); sb.setLength(0); i++ }
+            else { sb.append(c); i++ }
+        }
+        if (sb.isNotEmpty()) parts.add(sb.toString())
+        return parts
+    }
+
     /** Parse "WIFI:T:WPA;S:MyNet;P:secret;H:false;;" — returns null when there is no SSID. */
     fun parseWifi(text: String): Wifi? {
         val t = text.trim()
@@ -147,9 +206,42 @@ object QrPayloads {
         return Wifi(ssid, sec, pass, hidden)
     }
 
-    fun buildWifi(ssid: String, password: String): String {
-        return if (password.isEmpty()) "WIFI:T:nopass;S:${escape(ssid)};;"
-        else "WIFI:T:WPA;S:${escape(ssid)};P:${escape(password)};;"
+    fun buildWifi(ssid: String, password: String): String = buildWifi(ssid, password, "WPA", false)
+
+    /**
+     * Build a Wi-Fi payload. [security] is "WPA" (WPA/WPA2), "WPA3", "WEP" or "nopass" for an open
+     * network; [hidden] adds "H:true". An empty password always means an open network.
+     */
+    fun buildWifi(ssid: String, password: String, security: String, hidden: Boolean): String {
+        val sec = when (security.trim().uppercase(Locale.ROOT)) {
+            "WPA3", "SAE", "WPA3-SAE" -> "WPA3"
+            "WEP" -> "WEP"
+            "NOPASS", "NONE", "OPEN" -> "nopass"
+            else -> "WPA"
+        }
+        val sb = StringBuilder("WIFI:T:").append(sec).append(";S:").append(escape(ssid)).append(';')
+        if (sec != "nopass" && password.isNotEmpty()) sb.append("P:").append(escape(password)).append(';')
+        if (hidden) sb.append("H:true;")
+        sb.append(';')
+        return sb.toString()
+    }
+
+    /** A WPA/WPA2/WPA3 passphrase must be 8-63 characters, or the receiving phone cannot connect. */
+    fun isWifiPasswordLengthOk(security: String, password: String): Boolean {
+        val sec = security.trim().uppercase(Locale.ROOT)
+        if (sec != "WPA" && sec != "WPA2" && sec != "WPA3" && sec != "SAE") return true
+        return password.isEmpty() || password.length in 8..63
+    }
+
+    /**
+     * The same Wi-Fi payload with its password replaced by bullets, for lists where
+     * shoulder-surfing matters (history). Open networks and non-Wi-Fi text are unchanged.
+     */
+    fun maskWifiPassword(text: String): String {
+        if (kindOf(text) != KIND_WIFI) return text
+        val w = parseWifi(text) ?: return text
+        if (w.password.isEmpty()) return text
+        return buildWifi(w.ssid, "••••••••", w.security, w.hidden)
     }
 
     // ---- contact ----
@@ -159,14 +251,33 @@ object QrPayloads {
     private fun vEscape(s: String): String =
         s.trim().replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r", "").replace("\n", "\\n")
 
-    private fun vUnescape(s: String): String =
-        s.replace("\\n", "\n").replace("\\N", "\n").replace("\\;", ";").replace("\\,", ",").replace("\\\\", "\\")
+    /**
+     * Single-pass unescape: chained replace() calls mis-decode a literal backslash followed by 'n'
+     * (encoded "\\n") into a newline. This reads each escape once, left to right.
+     */
+    private fun vUnescape(s: String): String {
+        val out = StringBuilder()
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '\\' && i + 1 < s.length) {
+                when (s[i + 1]) {
+                    'n', 'N' -> out.append('\n')
+                    else -> out.append(s[i + 1])
+                }
+                i += 2
+            } else {
+                out.append(c); i++
+            }
+        }
+        return out.toString()
+    }
 
     fun buildVCard(name: String, phone: String, email: String): String {
-        val sb = StringBuilder("BEGIN:VCARD\nVERSION:3.0\n")
-        if (name.isNotBlank()) sb.append("FN:").append(vEscape(name)).append("\n")
-        if (phone.isNotBlank()) sb.append("TEL:").append(phone.trim()).append("\n")
-        if (email.isNotBlank()) sb.append("EMAIL:").append(email.trim()).append("\n")
+        val sb = StringBuilder("BEGIN:VCARD\r\nVERSION:3.0\r\n")
+        if (name.isNotBlank()) sb.append("FN:").append(vEscape(name)).append("\r\n")
+        if (phone.isNotBlank()) sb.append("TEL:").append(vEscape(phone.trim())).append("\r\n")
+        if (email.isNotBlank()) sb.append("EMAIL:").append(vEscape(email.trim())).append("\r\n")
         sb.append("END:VCARD")
         return sb.toString()
     }
@@ -176,7 +287,16 @@ object QrPayloads {
         var name = ""
         var phone = ""
         var email = ""
+        // RFC 2426: a line starting with a space or tab continues the previous line.
+        val unfolded = ArrayList<String>()
         for (raw in text.lines()) {
+            if ((raw.startsWith(' ') || raw.startsWith('\t')) && unfolded.isNotEmpty()) {
+                unfolded[unfolded.lastIndex] = unfolded.last() + raw.substring(1)
+            } else {
+                unfolded.add(raw)
+            }
+        }
+        for (raw in unfolded) {
             val line = raw.trim()
             if (!line.contains(':')) continue
             val key = line.substringBefore(":").substringBefore(";").uppercase(Locale.ROOT)
@@ -185,12 +305,12 @@ object QrPayloads {
                 "FN" -> if (name.isEmpty()) name = vUnescape(value)
                 // N is "Family;Given;Additional;Prefix;Suffix": show it as "Given Family".
                 "N" -> if (name.isEmpty()) {
-                    val p = value.split(";")
+                    val p = splitUnescaped(value, ';')
                     name = (listOf(p.getOrNull(3), p.getOrNull(1), p.getOrNull(2), p.getOrNull(0), p.getOrNull(4)))
                         .filter { !it.isNullOrBlank() }.joinToString(" ") { vUnescape(it!!) }
                 }
-                "TEL" -> if (phone.isEmpty()) phone = value
-                "EMAIL" -> if (email.isEmpty()) email = value
+                "TEL" -> if (phone.isEmpty()) phone = vUnescape(value)
+                "EMAIL" -> if (email.isEmpty()) email = vUnescape(value)
             }
         }
         return Contact(name.trim(), phone.trim(), email.trim())
@@ -200,6 +320,13 @@ object QrPayloads {
 
     data class Sms(val number: String, val body: String)
 
+    private fun urlDecode(s: String): String =
+        try { java.net.URLDecoder.decode(s, "UTF-8") } catch (_: Exception) { s }
+
+    /** Like [urlDecode], but a literal '+' stays a plus (the colon form is not form-encoded). */
+    private fun urlDecodePreservingPlus(s: String): String =
+        urlDecode(s.replace("+", "%2B"))
+
     /** Reads "smsto:123:hello", "sms:123?body=hello" and "sms:123". */
     fun parseSms(text: String): Sms {
         val rest = text.trim().substringAfter(":")
@@ -207,19 +334,66 @@ object QrPayloads {
             val number = rest.substringBefore('?')
             val body = rest.substringAfter('?').split('&')
                 .firstOrNull { it.startsWith("body=", true) }?.substringAfter('=')
-                ?.let { try { java.net.URLDecoder.decode(it, "UTF-8") } catch (_: Exception) { it } } ?: ""
+                ?.let { urlDecode(it) } ?: ""
             return Sms(number, body)
         }
-        return Sms(rest.substringBefore(':'), if (rest.contains(':')) rest.substringAfter(':') else "")
+        val number = rest.substringBefore(':')
+        val body = if (rest.contains(':')) urlDecodePreservingPlus(rest.substringAfter(':')) else ""
+        return Sms(number, body)
+    }
+
+    // ---- phone / email (Create form) ----
+
+    /** Loose phone check: optional leading +, 6-15 digits after stripping spaces, dashes, dots, parens. */
+    fun isValidPhone(raw: String): Boolean {
+        val n = raw.trim().replace(Regex("[\\s\\-().]"), "")
+        return n.matches(Regex("^\\+?[0-9]{6,15}$"))
+    }
+
+    /** Strips the separators [isValidPhone] ignores, so "tel:" gets a clean number. */
+    fun cleanPhone(raw: String): String = raw.trim().replace(Regex("[\\s\\-().]"), "")
+
+    /** Minimal email check: one @, a dot after it, no spaces. */
+    fun isValidEmail(raw: String): Boolean {
+        val m = raw.trim()
+        return m.matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$"))
     }
 
     // ---- creating ----
 
-    /** Normalises what the user typed in the "Link" field. Blank in, null out. */
+    /**
+     * Normalises what the user typed in the "Link" field. Blank or invalid in, null out.
+     * Input that already has a scheme (http://, ftp://, tel:, ...) is returned as-is, never
+     * double-prefixed; a bare domain gets "https://".
+     */
     fun normalizeUrl(input: String): String? {
         val u = input.trim()
         if (u.isEmpty()) return null
-        return if (u.startsWith("http://", true) || u.startsWith("https://", true)) u else "https://$u"
+        val schemeEnd = u.indexOf(':')
+        // Never prepend a scheme to input that already has one (http://, ftp://, tel:, ...).
+        // A "host:port" like localhost:8080 is not a scheme: only known scheme names count.
+        val scheme = if (schemeEnd > 0) u.substring(0, schemeEnd).lowercase(Locale.ROOT) else ""
+        val knownSchemes = setOf(
+            "http", "https", "ftp", "ftps", "tel", "mailto", "sms", "smsto", "mms", "mmsto",
+            "geo", "file", "data", "intent", "bitcoin", "magnet", "skype", "facetime"
+        )
+        if (u.contains("://") || scheme in knownSchemes) return u
+        val withScheme = "https://$u"
+        val uri = try { URI(withScheme) } catch (_: Exception) { return null }
+        val host = uri.host ?: return null
+        if (host.isEmpty() || uri.rawUserInfo != null) return null
+        return withScheme
+    }
+
+    /** "geo:lat,lng" parsed and range-checked, or null. Shared by Create (buildGeo) and the result sheet. */
+    fun parseGeo(text: String): Pair<Double, Double>? {
+        val rest = text.trim().substringAfter(':').substringBefore('?').trim()
+        val parts = rest.split(',')
+        if (parts.size != 2) return null
+        val la = parts[0].trim().toDoubleOrNull() ?: return null
+        val ln = parts[1].trim().toDoubleOrNull() ?: return null
+        if (la < -90.0 || la > 90.0 || ln < -180.0 || ln > 180.0) return null
+        return la to ln
     }
 
     /** "geo:lat,lng" when both numbers are valid coordinates, otherwise null. */
