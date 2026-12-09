@@ -29,26 +29,26 @@ Fast. Tiny. Private.
 - **Auto zoom.** A small, far or hard-to-read code is zoomed in on automatically and the zoom eases back out when it leaves. Tap to focus, pinch to zoom. Auto zoom can be turned off in the menu.
 - Opens straight into the scanner. Camera2 preview with correct (non-stretched) aspect ratio on every phone.
 - Reads normal and inverted (light-on-dark) QR codes, pinch to zoom, flashlight button (shown only on phones that have a flash).
-- Scan from a gallery photo, including very large images.
+- Scan from a gallery photo, including very large images (small codes in big photos are read from a full-resolution centre crop).
 - Reads QR codes **and common barcodes**: EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, ITF, Codabar, Data Matrix and Aztec. Barcodes held sideways work too.
 - Understands links, Wi-Fi, phone numbers, email, SMS, locations, contacts (vCard), product barcodes (with a web search action) and plain text.
 - Tuned for modest phones: cheap pass on every frame, heavier passes spread over time, and it automatically backs off when the phone is slow.
 - One clear main action for each type: **Open link**, **Connect**, **Call**, **Send email**, **Open in Maps**, **Add contact**. Copy and Share are always one tap away.
-- Safety first: unencrypted (`http`) and unusual links show a warning before you can open them.
+- Safety first: unencrypted (`http`) links offer an https alternative, and unusual links need a second tap on every button that would open them.
 - Text shared to LiteQR from any other app opens its result, even while LiteQR is already running.
 
 **Create**
-- Text, Link, Wi-Fi, Phone, Email, Contact and Location, each with a proper form.
+- Text, Link, Wi-Fi, Phone, Email, SMS, Contact and Location, each with a proper form. A mistyped value gets a specific hint instead of a silent empty preview.
 - Live preview while you type. Save to `Pictures/LiteQR` or share. Sharing never fills your gallery with duplicate images.
 
 **History**
-- Your last 200 scans, stored on the phone only. Delete one, undo, or clear everything. Can be turned off in the menu.
+- Your last 200 scans, stored on the phone only. Delete one, undo, or clear everything. Turning history off asks first and deletes the saved scans too. Wi-Fi passwords are masked in the list. Can be turned off in the menu.
 
 **Everywhere you need it**
 - A heart button on the scanner screen opens the support page (also in the menu).
-- Quick Settings tile (Android 7+): pull the shade down, tap LiteQR, scan.
+- Quick Settings tile (Android 7+): pull the shade down, tap LiteQR, scan. On a locked phone the system unlock screen comes first; the tile never bypasses the lock screen.
 - Edge-to-edge design that respects the status bar, navigation bar and keyboard. Dark theme, English and Persian (RTL) interface.
-- Built-in updater: checks GitHub Releases every time you open the app (a tiny request, at most every 10 minutes), downloads the new version in the background, and shows **Install** when it is ready. Verifies size, SHA-256 and package identity first, retries on a flaky connection and keeps working when the GitHub API is rate-limited.
+- Built-in updater: checks GitHub Releases every time you open the app (a tiny request, at most every 10 minutes), downloads the new version in the background, and shows **Install** when it is ready. Verifies size, SHA-256 and package identity first (an update with no checksum to check is refused), retries on a flaky connection and keeps working when the GitHub API is rate-limited.
 
 ## Why LiteQR
 
@@ -130,7 +130,7 @@ app/src/main/java/com/evilenor/qr/
   MainActivity.kt       scanner screen, menu, share-intent handling
   CameraController.kt   Camera2 session with a safe open/close state machine
   ResultSheet.kt        result bottom sheet and per-type actions
-  CreateActivity.kt     QR maker (7 types, live preview, save/share)
+  CreateActivity.kt     QR maker (8 types, live preview, save/share)
   HistoryActivity.kt    scan history (HistoryStore.kt = on-device storage)
   QrPayloads.kt         parsing of Wi-Fi, vCard, geo, mailto, tel, URLs
   QrCodec.kt            ZXing encode/decode wrappers

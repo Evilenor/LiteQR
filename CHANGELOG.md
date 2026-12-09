@@ -1,5 +1,16 @@
 # LiteQR Changelog
 
+## 1.5.0 - Unreleased
+- Scanner: hard errors no longer kill decoding silently; a phone with no back camera says so instead of showing a dead preview; gallery photos now also try a full-resolution centre crop, and a failed size falls through to the next one instead of giving up.
+- Decoder: 1D barcodes get proper boxes, one shared binarizer per frame, a hard inverted pass every 3rd frame, and Latin-1 codes (no ECI) decode correctly again.
+- Result sheet: "Open with" and "Open as https" now need the same second tap as "Open link" for suspicious links.
+- Create: 8th type SMS; every field validates as you type with a specific hint (bad link, phone, email, short Wi-Fi password, out-of-range location); an empty Wi-Fi password now builds a truly open network instead of a fake "WPA" one.
+- History: deleting an entry shows an Undo bar; Wi-Fi passwords are masked in the list; turning history off asks first and deletes the saved scans; very old entries no longer show "Jan 1970".
+- Updater: refuses an update with no SHA-256 to check; cached downloads are re-verified; a download that grows past 20 MB is stopped mid-stream; prefers the exact LiteQR.apk asset; pre-release versions compare correctly.
+- Quick Settings tile: on a locked phone the system unlock screen comes first; the tile never bypasses the lock.
+- CI: unit tests now run on every push, the APK must stay under 300 KB (v1.4.1 is ~178 KB), the Gradle wrapper is validated, and non-tag builds upload a clearly labelled debug-signed artifact.
+- 47 unit tests, lint clean of errors.
+
 ## 1.4.1 - 2026-12-01
 - Updater rewritten to see new releases right away: checks every time the app is opened (at most every 10 min, was 6 hours), retries after a failed check, downloads the update in the background so the bar says Install, retries a failed download once.
 - More robust check: the newest tag is read from the public releases page (no GitHub API quota); the API and the .sha256 file are fallbacks.
