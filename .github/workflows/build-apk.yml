@@ -22,6 +22,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Validate Gradle wrapper
+        uses: gradle/wrapper-validation-action@v2
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
@@ -68,6 +71,11 @@ jobs:
             echo "QR_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
+      - name: Run unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest --no-daemon --console=plain
+
       - name: Build release APK
         run: |
           chmod +x gradlew
@@ -89,6 +97,11 @@ jobs:
           sha256sum LiteQR.apk > LiteQR.apk.sha256
           cat LiteQR.apk.sha256
           stat --printf='APK size: %s bytes\n' LiteQR.apk
+          size="$(stat -c %s LiteQR.apk)"
+          if [ "$size" -gt 307200 ]; then
+            echo "APK size $size bytes exceeds the 300 KB budget" >&2
+            exit 1
+          fi
 
       - name: Verify release signing certificate matches previous release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -114,9 +127,20 @@ jobs:
           echo "Signing certificate matches the latest published release."
 
       - name: Upload APK artifact
+        if: startsWith(github.ref, refs/tags/v)
         uses: actions/upload-artifact@v5
         with:
           name: LiteQR-APK
+          path: |
+            LiteQR.apk
+            LiteQR.apk.sha256
+
+      # Non-tag builds are signed with the debug key, so the artifact says so.
+      - name: Upload debug-signed APK artifact
+        if: ${{ !startsWith(github.ref, refs/tags/v) }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: LiteQR-APK-debug
           path: |
             LiteQR.apk
             LiteQR.apk.sha256

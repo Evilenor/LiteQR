@@ -26,6 +26,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Validate tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          test -n "$version" || { echo "Could not read versionName from app/build.gradle.kts" >&2; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Tag $TAG is not vX.Y.Z" >&2; exit 1; }
+          [[ "$TAG" == "v$version" ]] || { echo "Tag $TAG does not match versionName v$version" >&2; exit 1; }
+
       - name: Create and push tag
         env:
           TAG: ${{ inputs.tag }}
