@@ -1,6 +1,6 @@
 # LiteQR Changelog
 
-## 1.5.0 - Unreleased
+## 1.5.0 - 2026-12-10
 - Scanner: hard errors no longer kill decoding silently; a phone with no back camera says so instead of showing a dead preview; gallery photos now also try a full-resolution centre crop, and a failed size falls through to the next one instead of giving up.
 - Decoder: 1D barcodes get proper boxes, one shared binarizer per frame, a hard inverted pass every 3rd frame, and Latin-1 codes (no ECI) decode correctly again.
 - Result sheet: "Open with" and "Open as https" now need the same second tap as "Open link" for suspicious links.
