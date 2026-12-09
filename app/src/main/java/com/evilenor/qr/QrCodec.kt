@@ -174,8 +174,12 @@ object QrCodec {
         private val engine = Engine()
         private var luma = ByteArray(0)
         private var turned = ByteArray(0)
+        private var inverted = ByteArray(0)
         private var frames = 0
         private var loggedStride = false
+        // Last box found by locateQr, so tracking survives the frames locate is skipped on.
+        private var locatedBox: FloatArray? = null
+        private var locatedFrame = -100
 
         /** How long the last decode took; the camera uses it to back off on slow phones. */
         @Volatile var lastMs = 0L
@@ -241,9 +245,13 @@ object QrCodec {
                 val bmp = BinaryBitmap(HybridBinarizer(source))
                 var box: FloatArray? = null
 
-                engine.read(bmp, hard = false, deep = false, locate = true)?.let {
+                // locateQr (Detector.detect) is the most expensive step: run it at most every
+                // second frame and reuse the last box for the frame in between, so a code that
+                // is found but not readable yet keeps tracking without paying for a detect
+                // on every frame.
+                engine.read(bmp, hard = false, deep = false, locate = n % 2 == 0)?.let {
                     if (it.text != null) return Scan(it.text, it.box)
-                    box = it.box
+                    if (it.box != null) { box = it.box; locatedBox = it.box; locatedFrame = n }
                 }
                 if (n % 2 == 0) {
                     if (turned.size != y.size) turned = ByteArray(y.size)
@@ -253,17 +261,22 @@ object QrCodec {
                 }
                 if (n % 3 == 0) {
                     // Inverted codes get the hard pass too: a small, blurry light-on-dark QR needs both.
-                    engine.read(source.invert(), hard = true, deep = false, locate = box == null)?.let {
+                    // Invert into a reused buffer: source.invert() allocates a full-frame copy.
+                    if (inverted.size != y.size) inverted = ByteArray(y.size)
+                    for (i in y.indices) inverted[i] = (255 - (y[i].toInt() and 0xFF)).toByte()
+                    val inv = PlanarYUVLuminanceSource(inverted, width, height, 0, 0, width, height, false)
+                    engine.read(inv, hard = true, deep = false, locate = box == null)?.let {
                         if (it.text != null) return Scan(it.text, it.box)
-                        if (box == null) box = it.box
+                        if (box == null && it.box != null) { box = it.box; locatedBox = it.box; locatedFrame = n }
                     }
                 }
                 if (n % 3 == 1) {
-                    engine.read(bmp, hard = true, deep = true, locate = box == null)?.let {
+                    engine.read(bmp, hard = true, deep = true, locate = false)?.let {
                         if (it.text != null) return Scan(it.text, it.box)
                         if (box == null) box = it.box
                     }
                 }
+                if (box == null && n - locatedFrame <= 1) box = locatedBox
                 return if (box != null) Scan(null, box) else null
             } finally {
                 lastMs = (System.nanoTime() - t0) / 1_000_000L

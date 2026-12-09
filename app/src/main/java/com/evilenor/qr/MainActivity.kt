@@ -119,9 +119,9 @@ class MainActivity : Activity() {
                 updateFlashIcon()
             }
 
-            override fun onCameraError() {
+            override fun onCameraError(messageRes: Int) {
                 if (isFinishing) return
-                showState(State.ERROR)
+                showState(State.ERROR, messageRes)
             }
 
             override fun onCode(text: String) {
@@ -154,8 +154,8 @@ class MainActivity : Activity() {
 
         flashBtn.setOnClickListener {
             flashOn = !flashOn
-            camera.setTorch(flashOn)
-            updateFlashIcon()
+            // If the camera is gone, leave the icon alone instead of toggling it.
+            if (camera.setTorch(flashOn)) updateFlashIcon() else flashOn = !flashOn
         }
         camera.autoZoom = prefs().getBoolean("auto_zoom", true)
         findViewById<View>(R.id.menu_btn).setOnClickListener { showMenu(it) }
@@ -269,7 +269,7 @@ class MainActivity : Activity() {
         if (!isFinishing) ensureCamera()
     }
 
-    private fun showState(s: State) {
+    private fun showState(s: State, errorMsg: Int = R.string.camera_error) {
         state = s
         val problem = s != State.NONE
         statePanel.visibility = if (problem) View.VISIBLE else View.GONE
@@ -290,7 +290,7 @@ class MainActivity : Activity() {
                 stateBtn.setOnClickListener { openAppSettings() }
             }
             State.ERROR -> {
-                stateText.setText(R.string.camera_error)
+                stateText.setText(errorMsg)
                 stateBtn.setText(R.string.retry)
                 stateBtn.setOnClickListener {
                     showState(State.NONE)
@@ -308,7 +308,10 @@ class MainActivity : Activity() {
 
     // ---- scan results ----
 
-    private fun handleCode(text: String) {
+    private fun handleCode(rawText: String) {
+        // Trim once here, so history saves exactly what the sheet shows.
+        val text = rawText.trim()
+        if (text.isEmpty()) return
         val now = SystemClock.elapsedRealtime()
         if (text == lastText && now - lastAt < 2000) {
             // The same code still in frame right after closing its sheet: ignore it.
@@ -386,7 +389,13 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    /** Reads the picture at reduced size (a 200 MP photo never gets fully decoded), first at ~2048 px, then ~1024 px. */
+    @Suppress("DEPRECATION") // BitmapRegionDecoder.newInstance(fd, boolean): no region-decoding replacement exists.
+    /**
+     * Reads the picture at reduced size (a 200 MP photo never gets fully decoded), first at
+     * ~2048 px, then ~1024 px. A failure on one pass (e.g. OOM on the 2048 px bitmap) falls
+     * through to the next instead of aborting. A small code in a huge photo can vanish when
+     * downsampled, so a huge photo also gets one native-resolution centre crop.
+     */
     private fun decodeImage(uri: Uri): String? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -399,11 +408,40 @@ class MainActivity : Activity() {
             if (sample == previous) continue
             previous = sample
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            val bmp = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: continue
+            val bmp = try {
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+            } catch (_: Throwable) {
+                null
+            } ?: continue
             try {
                 QrCodec.decodeBitmap(bmp)?.let { return it }
+            } catch (_: Throwable) {
+                // Try the next pass instead of reporting the picture unreadable.
             } finally {
                 bmp.recycle()
+            }
+        }
+        if (side > 2048) {
+            // Native-resolution centre crop: a small code in the middle of a huge photo.
+            try {
+                val crop = minOf(2048, minOf(bounds.outWidth, bounds.outHeight))
+                val left = (bounds.outWidth - crop) / 2
+                val top = (bounds.outHeight - crop) / 2
+                val region = android.graphics.Rect(left, top, left + crop, top + crop)
+                contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                    val decoder = android.graphics.BitmapRegionDecoder.newInstance(pfd.fileDescriptor, false)
+                    val bmp = decoder?.decodeRegion(region, BitmapFactory.Options())
+                    decoder?.recycle()
+                    if (bmp != null) {
+                        try {
+                            QrCodec.decodeBitmap(bmp)?.let { return it }
+                        } finally {
+                            bmp.recycle()
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // The downsampled passes already had their chance.
             }
         }
         return null

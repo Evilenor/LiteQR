@@ -9,7 +9,9 @@
     <string name="need_camera">برای اسکن به دسترسی دوربین نیاز است. برای اجازه دادن لمس کنید.</string>
     <string name="need_camera_settings">دسترسی دوربین مسدود است. برای باز کردن تنظیمات لمس کنید.</string>
     <string name="camera_error">دوربین راه‌اندازی نشد. برنامه‌های دیگری که از دوربین استفاده می‌کنند را ببندید و دوباره تلاش کنید.</string>
+    <string name="camera_no_back">این دستگاه دوربین پشتی ندارد، پس نمی‌تواند کد اسکن کند.</string>
     <string name="cd_flash_on">روشن کردن فلش</string>
+    <string name="cd_viewfinder">منظره‌یاب دوربین</string>
     <string name="cd_flash_off">خاموش کردن فلش</string>
     <string name="cd_gallery">اسکن از روی تصویر</string>
     <string name="cd_menu">گزینه‌های بیشتر</string>

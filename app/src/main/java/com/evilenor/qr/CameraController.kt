@@ -24,6 +24,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.util.Size
 import android.view.Surface
 import android.view.TextureView
@@ -48,7 +49,7 @@ class CameraController(
 ) {
     interface Listener {
         fun onCameraReady(hasFlash: Boolean)
-        fun onCameraError()
+        fun onCameraError(messageRes: Int = R.string.camera_error)
         fun onCode(text: String)
 
         /** Outline of the code in view coordinates while a QR code is in view, null when none is. */
@@ -64,6 +65,9 @@ class CameraController(
     @Volatile private var generation = 0
     @Volatile private var previewSize: Size? = null
     @Volatile private var sensorOrientation = 90
+    /** View size as last seen on the main thread; the camera thread reads these, never the view. */
+    @Volatile private var viewW = 0f
+    @Volatile private var viewH = 0f
 
     /** Let the camera zoom in on a small code by itself (the user can turn this off in the menu). */
     @Volatile var autoZoom = true
@@ -83,6 +87,7 @@ class CameraController(
     private var hasFlash = false
     private var flashOn = false
     private var opening = false
+    private var openWatchdog: Runnable? = null
     private var retries = 0
     private var lastDecodeAt = 0L
     private val decoder = QrCodec.FrameDecoder()
@@ -106,8 +111,8 @@ class CameraController(
 
     init {
         view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) { if (thread != null) open() }
-            override fun onSurfaceTextureSizeChanged(s: SurfaceTexture, w: Int, h: Int) { applyTransform() }
+            override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) { viewW = w.toFloat(); viewH = h.toFloat(); if (thread != null) open() }
+            override fun onSurfaceTextureSizeChanged(s: SurfaceTexture, w: Int, h: Int) { viewW = w.toFloat(); viewH = h.toFloat(); applyTransform() }
             override fun onSurfaceTextureDestroyed(s: SurfaceTexture): Boolean = true
             override fun onSurfaceTextureUpdated(s: SurfaceTexture) {}
         }
@@ -133,8 +138,10 @@ class CameraController(
         thread = null
         handler = null
         h?.post { closeOnCameraThread() }
-        // closeOnCameraThread quits the looper itself once the camera is really closed.
-        try { t.join(900) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+        // closeOnCameraThread quits the looper itself once the camera is really closed;
+        // only wait briefly here so backgrounding never blocks the UI thread ~1 s.
+        // The generation guard makes a late close safe.
+        try { t.join(100) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
     }
 
     fun restart() {
@@ -142,8 +149,11 @@ class CameraController(
         start()
     }
 
-    fun setTorch(on: Boolean) {
-        handler?.post { flashOn = on && hasFlash; applyRequest() }
+    /** Returns false when the camera thread is gone, so the caller can leave its icon alone. */
+    fun setTorch(on: Boolean): Boolean {
+        val h = handler ?: return false
+        h.post { flashOn = on && hasFlash; applyRequest() }
+        return true
     }
 
     /** Pinch zoom. Takes over from the automatic zoom for a few seconds. */
@@ -173,8 +183,13 @@ class CameraController(
     private fun hasPermission(): Boolean =
         Build.VERSION.SDK_INT < 23 || context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
-    private fun fail(g: Int) {
-        main.post { if (g == generation) listener.onCameraError() }
+    private fun fail(g: Int, messageRes: Int = R.string.camera_error) {
+        main.post { if (g == generation) listener.onCameraError(messageRes) }
+    }
+
+    private fun clearOpenWatchdog() {
+        openWatchdog?.let { handler?.removeCallbacks(it) }
+        openWatchdog = null
     }
 
     // ---- camera thread ----
@@ -183,7 +198,7 @@ class CameraController(
         if (g != generation || device != null || opening || !hasPermission()) return
         try {
             val mgr = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            val id = pickCamera(mgr) ?: return fail(g)
+            val id = pickCamera(mgr) ?: return fail(g, if (frontOnly) R.string.camera_no_back else R.string.camera_error)
             val ch = mgr.getCameraCharacteristics(id)
             val map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: return fail(g)
             sensorOrientation = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
@@ -202,6 +217,7 @@ class CameraController(
             opening = true
             mgr.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
+                    clearOpenWatchdog()
                     opening = false
                     if (g != generation) {
                         // Paused/stopped while the camera was opening: give it straight back.
@@ -214,6 +230,7 @@ class CameraController(
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
+                    clearOpenWatchdog()
                     opening = false
                     camera.close()
                     if (device === camera) device = null
@@ -221,6 +238,7 @@ class CameraController(
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
+                    clearOpenWatchdog()
                     opening = false
                     camera.close()
                     if (device === camera) device = null
@@ -234,6 +252,18 @@ class CameraController(
                     }
                 }
             }, handler)
+            // If the HAL never calls back, the camera thread (and the camera) would leak:
+            // give up after a while so the error state can show and the thread can quit.
+            val wd = Runnable {
+                if (g == generation && opening) {
+                    opening = false
+                    Log.w("LiteQR", "camera open never called back")
+                    fail(g)
+                    closeOnCameraThread()
+                }
+            }
+            openWatchdog = wd
+            handler?.postDelayed(wd, 8000)
         } catch (_: SecurityException) {
             opening = false; fail(g)
         } catch (_: CameraAccessException) {
@@ -252,14 +282,20 @@ class CameraController(
         manualUntil = 0L; lastSeenAt = 0L; lastZoomDecision = 0L; trackShown = false
     }
 
+    /** True when the device has a front camera but no back camera. */
+    private var frontOnly = false
+
     private fun pickCamera(mgr: CameraManager): String? {
-        var fallback: String? = null
+        var sawFront = false
         for (id in mgr.cameraIdList) {
             val facing = mgr.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING)
             if (facing == CameraCharacteristics.LENS_FACING_BACK) return id
-            if (fallback == null) fallback = id
+            if (facing == CameraCharacteristics.LENS_FACING_FRONT) sawFront = true
         }
-        return fallback
+        // A front camera alone cannot scan: its picture is mirrored and ZXing cannot
+        // read mirrored codes, so fail with an explanation instead of scanning nothing.
+        frontOnly = sawFront
+        return null
     }
 
     /** A size both the preview and the analysis stream support, close to 720p and to the screen's shape. */
@@ -269,8 +305,8 @@ class CameraController(
         var candidates = previewSizes.filter { it in yuvSizes && maxOf(it.width, it.height) <= 1920 && minOf(it.width, it.height) >= 480 }
         if (candidates.isEmpty()) candidates = previewSizes.filter { it in yuvSizes }
         if (candidates.isEmpty()) return null
-        val vw = view.width
-        val vh = view.height
+        val vw = viewW.toInt()
+        val vh = viewH.toInt()
         val screenRatio = if (vw > 0 && vh > 0) maxOf(vw, vh).toFloat() / minOf(vw, vh) else 16f / 9f
         val close = candidates.filter { Math.abs(it.width.toFloat() / it.height - screenRatio) < 0.12f }
         val pool = if (close.isNotEmpty()) close else candidates
@@ -331,6 +367,8 @@ class CameraController(
         return RectF(left, top, left + w, top + h)
     }
 
+    private var requestFailures = 0
+
     private fun applyRequest() {
         val s = session ?: return
         val b = request ?: return
@@ -341,8 +379,16 @@ class CameraController(
                 b.set(CaptureRequest.SCALER_CROP_REGION, Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()))
             }
             s.setRepeatingRequest(b.build(), null, null)
+            requestFailures = 0
         } catch (_: Exception) {
-            // Session closed meanwhile: nothing to update.
+            // Usually the session closed meanwhile: nothing to update. But a request the
+            // camera keeps rejecting (e.g. an unsupported AF mode on a LEGACY device)
+            // would leave a black preview with no error, so fail loudly after a few.
+            if (++requestFailures >= 5) {
+                requestFailures = 0
+                Log.w("LiteQR", "repeating request keeps failing")
+                fail(generation)
+            }
         }
     }
 
@@ -372,7 +418,7 @@ class CameraController(
     // ---- frame <-> screen geometry (see ScanGeometry) ----
 
     private fun geometry(w: Int, h: Int) =
-        ScanGeometry(sensorOrientation, w, h, view.width.toFloat(), view.height.toFloat())
+        ScanGeometry(sensorOrientation, w, h, viewW, viewH)
 
     private fun rectOf(a: FloatArray) = RectF(a[0], a[1], a[2], a[3])
 
@@ -399,7 +445,10 @@ class CameraController(
     // ---- analysis (camera thread) ----
 
     private fun onImage(rd: ImageReader, g: Int) {
-        val image = try { rd.acquireLatestImage() } catch (_: Exception) { null } ?: return
+        val image = try { rd.acquireLatestImage() } catch (t: Throwable) {
+            if (t !is Exception) failAndRelease(g)
+            null
+        } ?: return
         try {
             if (g != generation || paused) return
             val now = SystemClock.elapsedRealtime()
@@ -437,11 +486,25 @@ class CameraController(
                 trackShown = false
                 main.post { if (g == generation && !paused) listener.onTrack(null) }
             }
-        } catch (_: Exception) {
-            // A bad frame must never take the app down.
+        } catch (t: Throwable) {
+            if (t is Exception) {
+                // A bad frame must never take the app down.
+            } else {
+                // An Error (e.g. OutOfMemoryError from the ~1 MB per-frame buffers) would
+                // otherwise kill this thread and leave a live preview that never decodes
+                // again, so fail loudly and release the camera instead of going silent.
+                Log.w("LiteQR", "camera frame failed", t)
+                failAndRelease(g)
+            }
         } finally {
             image.close()
         }
+    }
+
+    /** Show the camera error and release the camera (called when the frame pipeline breaks). */
+    private fun failAndRelease(g: Int) {
+        try { fail(g) } catch (_: Throwable) { }
+        try { handler?.post { try { closeOnCameraThread() } catch (_: Throwable) { } } } catch (_: Throwable) { }
     }
 
     /**
@@ -547,6 +610,7 @@ class CameraController(
     }
 
     private fun closeOnCameraThread() {
+        clearOpenWatchdog()
         try { session?.stopRepeating() } catch (_: Exception) {}
         releaseStreams()
         try { device?.close() } catch (_: Exception) {}
@@ -567,6 +631,7 @@ class CameraController(
         val vw = view.width.toFloat()
         val vh = view.height.toFloat()
         if (vw <= 0f || vh <= 0f) return
+        viewW = vw; viewH = vh
         val g = geometry(size.width, size.height)
         val m = Matrix()
         m.setScale(g.scale * g.uprightW / vw, g.scale * g.uprightH / vh, vw / 2f, vh / 2f)

@@ -81,10 +81,12 @@ class ScanOverlayView @JvmOverloads constructor(
         val w = width.toFloat()
         val h = height.toFloat()
         val longest = maxOf(box.width(), box.height())
-        val side = (longest * 1.28f).coerceIn(110f * d, minOf(w, h) - 16f * d)
+        // In a tiny window (split-screen) the upper bound can fall below the lower one,
+        // and coerceIn throws; clamp the bounds so the range is always valid.
+        val side = (longest * 1.28f).coerceIn(110f * d, maxOf(110f * d, minOf(w, h) - 16f * d))
         val half = side / 2f
-        val cxm = box.centerX().coerceIn(half + 8f * d, w - half - 8f * d)
-        val cym = box.centerY().coerceIn(half + 8f * d, h - half - 8f * d)
+        val cxm = box.centerX().coerceIn(minOf(half + 8f * d, w - half - 8f * d), maxOf(half + 8f * d, w - half - 8f * d))
+        val cym = box.centerY().coerceIn(minOf(half + 8f * d, h - half - 8f * d), maxOf(half + 8f * d, h - half - 8f * d))
         mode = Mode.LOCKED
         target.set(cxm - half, cym - half, cxm + half, cym + half)
         startAnimation()

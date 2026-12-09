@@ -9,7 +9,9 @@
     <string name="need_camera">Camera access is needed to scan. Tap to allow.</string>
     <string name="need_camera_settings">Camera access is blocked. Tap to open settings.</string>
     <string name="camera_error">Couldn’t start the camera. Close other camera apps and try again.</string>
+    <string name="camera_no_back">This device has no back camera, so it can’t scan codes.</string>
     <string name="cd_flash_on">Turn flash on</string>
+    <string name="cd_viewfinder">Camera viewfinder</string>
     <string name="cd_flash_off">Turn flash off</string>
     <string name="cd_gallery">Scan from an image</string>
     <string name="cd_menu">More options</string>
