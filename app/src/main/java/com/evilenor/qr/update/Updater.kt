@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import com.evilenor.qr.QrShareProvider
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -71,16 +72,35 @@ object Updater {
     }
 
     /** The APK we already downloaded for [info], if it is still there and still valid. Otherwise null. */
+    @Suppress("DEPRECATION")
     fun readyFile(ctx: Context, info: Info): File? {
         val f = File(updateDir(ctx), "LiteQR-${info.version}.apk")
         if (!f.isFile) return null
         if (info.size > 0 && f.length() != info.size) { f.delete(); return null }
         @Suppress("DEPRECATION")
         val pi = ctx.packageManager.getPackageArchiveInfo(f.path, 0)
+        // Newer means a higher version name, or the same name with a higher version code
+        // (a rebuild). Anything else is stale.
+        val nameCmp = compare(pi?.versionName ?: "0", installedVersion(ctx))
+        val codeCmp = (pi?.versionCode ?: 0).compareTo(installedVersionCode(ctx))
         if (pi == null || pi.packageName != ctx.packageName ||
-            compare(pi.versionName ?: "0", installedVersion(ctx)) <= 0
+            nameCmp < 0 || (nameCmp == 0 && codeCmp <= 0)
         ) { f.delete(); return null }
+        // A cached file is only trusted if its checksum still matches what the release said.
+        if (info.sha256 != null && sha256Of(f) != info.sha256) { f.delete(); return null }
         return f
+    }
+
+    private fun sha256Of(f: File): String? = try {
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { input ->
+            val buf = ByteArray(32 * 1024)
+            var n = input.read(buf)
+            while (n >= 0) { md.update(buf, 0, n); n = input.read(buf) }
+        }
+        md.digest().joinToString("") { "%02x".format(it) }
+    } catch (_: Exception) {
+        null
     }
 
     /** After an update was installed: forget it and delete leftover files for versions we already have. */
@@ -98,6 +118,13 @@ object Updater {
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "0"
     } catch (_: Exception) {
         "0"
+    }
+
+    @Suppress("DEPRECATION")
+    fun installedVersionCode(ctx: Context): Int = try {
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionCode
+    } catch (_: Exception) {
+        0
     }
 
     /**
@@ -150,29 +177,38 @@ object Updater {
         try {
             c.setRequestProperty("Accept", "application/vnd.github+json")
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
-            val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            val j = try {
+                JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            } catch (e: JSONException) {
+                throw IOException("Bad release data", e)
+            }
             if (j.optBoolean("draft") || j.optBoolean("prerelease")) return null
             val tagName = j.optString("tag_name")
             val tag = tagName.removePrefix("v").removePrefix("V")
             if (tag.isEmpty() || compare(tag, installed) <= 0) return null
             val assets = j.optJSONArray("assets") ?: return null
+            // Prefer the exact release asset; any other .apk is only a fallback.
+            var firstApk: org.json.JSONObject? = null
+            var exactApk: org.json.JSONObject? = null
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
                 val name = a.optString("name")
                 if (!name.endsWith(".apk", ignoreCase = true)) continue
-                val digest = a.optString("digest", "")
-                val apk = a.getString("browser_download_url")
-                return Info(
-                    version = tag,
-                    notes = j.optString("body", "").trim(),
-                    apkUrl = apk,
-                    size = a.optLong("size", -1),
-                    sha256 = if (digest.startsWith("sha256:")) digest.substring(7).lowercase()
-                    else fetchSha256("$apk.sha256"),
-                    pageUrl = j.optString("html_url")
-                )
+                if (firstApk == null) firstApk = a
+                if (name == APK_NAME) { exactApk = a; break }
             }
-            return null
+            val a = exactApk ?: firstApk ?: return null
+            val digest = a.optString("digest", "")
+            val apk = a.getString("browser_download_url")
+            return Info(
+                version = tag,
+                notes = j.optString("body", "").trim(),
+                apkUrl = apk,
+                size = a.optLong("size", -1),
+                sha256 = if (digest.startsWith("sha256:")) digest.substring(7).lowercase()
+                else fetchSha256("$apk.sha256"),
+                pageUrl = j.optString("html_url")
+            )
         } finally {
             c.disconnect()
         }
@@ -194,7 +230,7 @@ object Updater {
         null
     }
 
-    /** Downloads the APK. Verifies size, SHA-256 (when GitHub provides it) and package identity. */
+    /** Downloads the APK. Verifies size, SHA-256 and package identity; refuses a download with no checksum. */
     fun download(
         ctx: Context,
         info: Info,
@@ -230,6 +266,9 @@ object Updater {
                         os.write(buf, 0, n)
                         md.update(buf, 0, n)
                         done += n
+                        // The size check above only works when the length is known; a
+                        // response without one must not stream unbounded into storage.
+                        if (done > MAX_APK_BYTES) throw IOException("Unexpectedly large update")
                         val now = System.currentTimeMillis()
                         if (now - last > 120) { last = now; progress(done, total) }
                     }
@@ -245,7 +284,15 @@ object Updater {
         }
 
         val hex = md.digest().joinToString("") { "%02x".format(it) }
-        if (info.sha256 != null && info.sha256 != hex) {
+        // Fail closed: an update with no checksum to check against is refused, not
+        // installed on size and package checks alone. Every release cut by the CI
+        // workflow ships a .sha256 file and an API digest, so this never blocks a
+        // real update; it only blocks a tampered or half-published one.
+        if (info.sha256 == null) {
+            part.delete()
+            throw IOException("No checksum for this update")
+        }
+        if (info.sha256 != hex) {
             part.delete()
             throw IOException("Checksum mismatch")
         }
@@ -276,7 +323,7 @@ object Updater {
         }
     }
 
-    /** Numeric dotted-version comparison: 1.10.0 > 1.9.3 > 1.9. */
+    /** Numeric dotted-version comparison: 1.10.0 > 1.9.3 > 1.9; a pre-release is lower than its release. */
     fun compare(a: String, b: String): Int {
         val x = a.split('.', '-').map { it.toIntOrNull() ?: 0 }
         val y = b.split('.', '-').map { it.toIntOrNull() ?: 0 }
@@ -284,10 +331,20 @@ object Updater {
             val d = (x.getOrElse(i) { 0 }).compareTo(y.getOrElse(i) { 0 })
             if (d != 0) return d
         }
-        return 0
+        // Same numbers: "1.4.1-beta" is older than "1.4.1".
+        val aPre = a.contains("-")
+        val bPre = b.contains("-")
+        return when {
+            aPre == bPre -> 0
+            aPre -> -1
+            else -> 1
+        }
     }
 
     private fun open(url: String): HttpURLConnection {
+        // The updater only ever talks to GitHub over HTTPS; refuse anything else,
+        // including an http URL smuggled in through a redirect or an API response.
+        if (URL(url).protocol != "https") throw IOException("Not HTTPS: $url")
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 12_000
         c.readTimeout = 20_000
