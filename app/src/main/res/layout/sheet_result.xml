@@ -25,7 +25,7 @@
         android:paddingTop="4dp"
         android:paddingEnd="10dp"
         android:paddingBottom="4dp"
-        android:textColor="@color/accent"
+        android:textColor="@color/white"
         android:textSize="13sp" />
 
     <TextView
@@ -90,6 +90,32 @@
 
         <Button
             android:id="@+id/sheet_sec2"
+            style="@style/Btn.Secondary"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="5dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/sheet_row2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        android:weightSum="2">
+
+        <Button
+            android:id="@+id/sheet_sec3"
+            style="@style/Btn.Secondary"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1" />
+
+        <Button
+            android:id="@+id/sheet_sec4"
             style="@style/Btn.Secondary"
             android:layout_width="0dp"
             android:layout_height="48dp"

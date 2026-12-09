@@ -37,6 +37,9 @@
     <string name="kind_contact">Contact</string>
     <string name="kind_text">Text</string>
     <string name="act_open_link">Open link</string>
+    <string name="act_open_with">Open with…</string>
+    <string name="act_open_https">Open as https</string>
+    <string name="act_open_anyway">Open anyway</string>
     <string name="act_call">Call</string>
     <string name="act_email">Send email</string>
     <string name="act_message">Send message</string>
@@ -56,12 +59,17 @@
     <string name="wifi_wep">WEP</string>
     <string name="wifi_hidden">Hidden network</string>
     <string name="wifi_password_line">Password: %1$s</string>
+    <string name="wifi_password_short">This Wi-Fi password is too short to connect (8–63 characters)</string>
     <string name="wifi_saved">Wi-Fi network saved</string>
     <string name="wifi_suggested">Network added. Approve it from the notification to connect.</string>
     <string name="wifi_failed">Couldn’t add this Wi-Fi network</string>
     <string name="wifi_unsupported">This Wi-Fi security type isn’t supported</string>
     <string name="warn_http">This link isn’t encrypted (http). Only continue if you trust where it came from.</string>
     <string name="warn_suspicious">This link looks unusual. Check the address carefully before opening it.</string>
+    <string name="geo_invalid">This location doesn’t look valid</string>
+    <string name="geo_label_line">Label: %1$s</string>
+    <string name="mail_subject_line">Subject: %1$s</string>
+    <string name="mail_body_line">Message: %1$s</string>
     <string name="no_code_in_image">No QR code found in this image</string>
     <string name="image_error">Couldn’t read this image</string>
 
@@ -81,6 +89,11 @@
     <string name="create_title">Create a QR code</string>
     <string name="create_preview_hint">Your QR code appears here</string>
     <string name="create_too_long">That’s too long for a QR code</string>
+    <string name="create_invalid">Check the values you entered</string>
+    <string name="create_invalid_url">That doesn’t look like a valid link</string>
+    <string name="create_invalid_phone">Enter a valid phone number</string>
+    <string name="create_invalid_email">Enter a valid email address</string>
+    <string name="create_wifi_password_length">Wi-Fi password must be 8–63 characters</string>
     <string name="create_hint">Type your text…</string>
     <string name="create_hint_url">example.com</string>
     <string name="create_hint_tel">Phone number</string>
@@ -107,6 +120,7 @@
     <string name="update_up_to_date">You’re up to date (v%1$s)</string>
     <string name="update_check_failed">Couldn’t check for updates</string>
     <string name="update_failed">Update download failed</string>
+    <string name="update_install_failed">Couldn’t open the installer</string>
     <string name="update_allow">Allow installs from LiteQR, then come back and the install continues</string>
     <string name="update_cancel">Cancel</string>
     <string name="whats_new">What’s new in v%1$s</string>

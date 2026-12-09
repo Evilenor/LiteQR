@@ -20,7 +20,7 @@
     <string name="create">ساخت QR</string>
 
     <!-- Menu -->
-    <string name="check_update">بررسی بروزرسانی</string>
+    <string name="check_update">بررسی به‌روزرسانی</string>
     <string name="save_history">ذخیره تاریخچه اسکن</string>
     <string name="open_settings">تنظیمات برنامه</string>
     <string name="donate_button">حمایت از LiteQR ♥</string>
@@ -37,6 +37,9 @@
     <string name="kind_contact">مخاطب</string>
     <string name="kind_text">متن</string>
     <string name="act_open_link">باز کردن لینک</string>
+    <string name="act_open_with">باز کردن با…</string>
+    <string name="act_open_https">باز کردن با https</string>
+    <string name="act_open_anyway">باز کردن</string>
     <string name="act_call">تماس</string>
     <string name="act_email">ارسال ایمیل</string>
     <string name="act_message">ارسال پیام</string>
@@ -56,12 +59,17 @@
     <string name="wifi_wep">WEP</string>
     <string name="wifi_hidden">شبکه مخفی</string>
     <string name="wifi_password_line">رمز عبور: %1$s</string>
+    <string name="wifi_password_short">رمز عبور وای‌فای برای اتصال کوتاه است (۸ تا ۶۳ کاراکتر)</string>
     <string name="wifi_saved">شبکه وای‌فای ذخیره شد</string>
     <string name="wifi_suggested">شبکه اضافه شد. برای اتصال، آن را از اعلان سیستم تأیید کنید.</string>
     <string name="wifi_failed">افزودن این شبکه وای‌فای ممکن نشد</string>
     <string name="wifi_unsupported">این نوع امنیت وای‌فای پشتیبانی نمی‌شود</string>
     <string name="warn_http">این لینک رمزگذاری نشده است (http). فقط اگر به مبدأ آن اعتماد دارید ادامه دهید.</string>
     <string name="warn_suspicious">این لینک غیرعادی به نظر می‌رسد. قبل از باز کردن، آدرس را با دقت بررسی کنید.</string>
+    <string name="geo_invalid">این موقعیت مکانی معتبر نیست</string>
+    <string name="geo_label_line">برچسب: %1$s</string>
+    <string name="mail_subject_line">موضوع: %1$s</string>
+    <string name="mail_body_line">متن: %1$s</string>
     <string name="no_code_in_image">در این تصویر کد QR پیدا نشد</string>
     <string name="image_error">این تصویر خوانده نشد</string>
 
@@ -81,6 +89,11 @@
     <string name="create_title">ساخت کد QR</string>
     <string name="create_preview_hint">کد QR شما اینجا نشان داده می‌شود</string>
     <string name="create_too_long">این متن برای کد QR خیلی طولانی است</string>
+    <string name="create_invalid">مقادیر واردشده را بررسی کنید</string>
+    <string name="create_invalid_url">این یک لینک معتبر به نظر نمی‌رسد</string>
+    <string name="create_invalid_phone">شماره تلفن معتبر وارد کنید</string>
+    <string name="create_invalid_email">ایمیل معتبر وارد کنید</string>
+    <string name="create_wifi_password_length">رمز عبور وای‌فای باید ۸ تا ۶۳ کاراکتر باشد</string>
     <string name="create_hint">متن خود را بنویسید…</string>
     <string name="create_hint_url">example.com</string>
     <string name="create_hint_tel">شماره تلفن</string>
@@ -99,18 +112,19 @@
     <string name="storage_denied">برای ذخیره تصویر به دسترسی حافظه نیاز است</string>
 
     <!-- Updates -->
-    <string name="update_available">بروزرسانی جدید · نسخه %1$s</string>
-    <string name="update">بروزرسانی</string>
+    <string name="update_available">به‌روزرسانی جدید · نسخه %1$s</string>
+    <string name="update">به‌روزرسانی</string>
     <string name="update_install">نصب</string>
-    <string name="update_downloading">در حال دانلود بروزرسانی… %1$d%%</string>
+    <string name="update_downloading">در حال دانلود به‌روزرسانی… %1$d%%</string>
     <string name="update_ready">نسخه %1$s آماده نصب است</string>
     <string name="update_up_to_date">برنامه شما به‌روز است (نسخه %1$s)</string>
-    <string name="update_check_failed">بررسی بروزرسانی ممکن نشد</string>
-    <string name="update_failed">دانلود بروزرسانی ناموفق بود</string>
+    <string name="update_check_failed">بررسی به‌روزرسانی ممکن نشد</string>
+    <string name="update_failed">دانلود به‌روزرسانی ناموفق بود</string>
+    <string name="update_install_failed">نصب‌کننده باز نشد</string>
     <string name="update_allow">اجازه نصب از LiteQR را بدهید و برگردید؛ نصب ادامه پیدا می‌کند</string>
     <string name="update_cancel">لغو</string>
     <string name="whats_new">تازه‌های نسخه %1$s</string>
-    <string name="ok">باشه</string>
+    <string name="ok">باشد</string>
     <string name="gallery">گالری</string>
     <string name="allow_camera">اجازه‌ی دوربین</string>
     <string name="retry">تلاش دوباره</string>

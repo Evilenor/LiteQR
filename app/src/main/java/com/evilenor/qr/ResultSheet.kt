@@ -42,6 +42,7 @@ object ResultSheet {
         try {
             dialog.show()
         } catch (_: Exception) {
+            Ui.toast(activity, R.string.cannot_open)
             onDismiss?.invoke()
         }
     }
@@ -55,23 +56,53 @@ object ResultSheet {
         val row = v.findViewById<LinearLayout>(R.id.sheet_row)
         val sec1 = v.findViewById<Button>(R.id.sheet_sec1)
         val sec2 = v.findViewById<Button>(R.id.sheet_sec2)
+        val row2 = v.findViewById<LinearLayout>(R.id.sheet_row2)
+        val sec3 = v.findViewById<Button>(R.id.sheet_sec3)
+        val sec4 = v.findViewById<Button>(R.id.sheet_sec4)
 
         val copy = Act(R.string.copy) { copyText(a, text) }
         val share = Act(R.string.share) { shareText(a, text) }
 
-        val kind = QrPayloads.kindOf(text)
+        // An empty "tel:" / "mailto:" / "sms:" / "geo:" has nothing to act on: show it as plain text.
+        var kind = QrPayloads.kindOf(text)
+        if (kind == QrPayloads.KIND_TEL || kind == QrPayloads.KIND_MAIL ||
+            kind == QrPayloads.KIND_SMS || kind == QrPayloads.KIND_GEO
+        ) {
+            if (text.substringAfter(':').substringBefore('?').trim().isEmpty()) kind = QrPayloads.KIND_TEXT
+        }
+
         var shown = text
         var primary: Act = copy
         var secondary: List<Act> = listOf(share)
+        // A suspicious link needs a second, deliberate tap before it opens.
+        var needsConfirm = false
 
         when (kind) {
             QrPayloads.KIND_URL -> {
                 kindView.setText(R.string.kind_link)
-                primary = Act(R.string.act_open_link) { launch(a, Intent(Intent.ACTION_VIEW, Uri.parse(text))) }
-                secondary = listOf(copy, share)
-                when (QrPayloads.urlRisk(text)) {
+                // A bare domain ("example.com") opens as https://example.com.
+                val openUrl = QrPayloads.normalizeUrl(text) ?: text
+                val risk = QrPayloads.urlRisk(openUrl)
+                primary = Act(R.string.act_open_link) { launch(a, Intent(Intent.ACTION_VIEW, Uri.parse(openUrl))) }
+                val openWith = Act(R.string.act_open_with) {
+                    val view = Intent(Intent.ACTION_VIEW, Uri.parse(openUrl))
+                    launch(a, Intent.createChooser(view, a.getString(R.string.act_open_with)))
+                }
+                secondary = if (risk == QrPayloads.URL_HTTP) {
+                    val openHttps = Act(R.string.act_open_https) {
+                        val https = openUrl.replaceFirst("http", "https", ignoreCase = true)
+                        launch(a, Intent(Intent.ACTION_VIEW, Uri.parse(https)))
+                    }
+                    listOf(copy, share, openWith, openHttps)
+                } else {
+                    listOf(copy, share, openWith)
+                }
+                when (risk) {
                     QrPayloads.URL_HTTP -> showWarn(warn, a.getString(R.string.warn_http))
-                    QrPayloads.URL_SUSPICIOUS -> showWarn(warn, a.getString(R.string.warn_suspicious))
+                    QrPayloads.URL_SUSPICIOUS -> {
+                        showWarn(warn, a.getString(R.string.warn_suspicious))
+                        needsConfirm = true
+                    }
                 }
             }
             QrPayloads.KIND_TEL -> {
@@ -85,29 +116,53 @@ object ResultSheet {
                 shown = text.substringAfter(':').substringBefore('?').trim()
                 primary = Act(R.string.act_email) { launch(a, Intent(Intent.ACTION_SENDTO, Uri.parse(text))) }
                 secondary = listOf(Act(R.string.copy) { copyText(a, shown) }, share)
+                // Show the hidden subject/body before the user sends the email.
+                val mailUri = Uri.parse(text)
+                val mailLines = ArrayList<String>()
+                mailUri.getQueryParameter("subject")?.takeIf { it.isNotBlank() }?.let {
+                    mailLines.add(a.getString(R.string.mail_subject_line, it))
+                }
+                mailUri.getQueryParameter("body")?.takeIf { it.isNotBlank() }?.let {
+                    mailLines.add(a.getString(R.string.mail_body_line, it.take(100)))
+                }
+                if (mailLines.isNotEmpty()) {
+                    extra.text = mailLines.joinToString("\n")
+                    extra.visibility = android.view.View.VISIBLE
+                }
             }
             QrPayloads.KIND_SMS -> {
                 kindView.setText(R.string.kind_sms)
                 val sms = QrPayloads.parseSms(text)
                 shown = if (sms.body.isEmpty()) sms.number else sms.number + "\n" + sms.body
                 primary = Act(R.string.act_message) {
-                    val i = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(sms.number)))
+                    // Keep '+' and ',' (multi-recipient) unencoded; everything else is encoded per number.
+                    val numbers = sms.number.split(',').joinToString(",") { Uri.encode(it.trim(), "+") }
+                    val i = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + numbers))
                     if (sms.body.isNotEmpty()) i.putExtra("sms_body", sms.body)
                     launch(a, i)
                 }
-                secondary = listOf(copy, share)
+                secondary = listOf(Act(R.string.copy) { copyText(a, shown) }, share)
             }
             QrPayloads.KIND_GEO -> {
                 kindView.setText(R.string.kind_location)
                 shown = text.substringAfter(':').substringBefore('?').trim()
                 primary = Act(R.string.act_open_map) { launch(a, Intent(Intent.ACTION_VIEW, Uri.parse(text))) }
                 secondary = listOf(Act(R.string.copy) { copyText(a, shown) }, share)
+                val geo = QrPayloads.parseGeo(text)
+                if (geo == null) {
+                    showWarn(warn, a.getString(R.string.geo_invalid))
+                    primary = copy
+                    shown = text
+                } else {
+                    Uri.parse(text).getQueryParameter("q")?.takeIf { it.isNotBlank() }?.let {
+                        extra.text = a.getString(R.string.geo_label_line, it)
+                        extra.visibility = android.view.View.VISIBLE
+                    }
+                }
             }
             QrPayloads.KIND_PRODUCT -> {
                 kindView.setText(R.string.kind_product)
-                primary = Act(R.string.act_search_web) {
-                    launch(a, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(text))))
-                }
+                primary = Act(R.string.act_search_web) { searchWeb(a, text) }
                 secondary = listOf(copy, share)
             }
             QrPayloads.KIND_CONTACT -> {
@@ -115,7 +170,7 @@ object ResultSheet {
                 val c = QrPayloads.parseVCard(text)
                 shown = listOf(c.name, c.phone, c.email).filter { it.isNotBlank() }.joinToString("\n").ifEmpty { text }
                 primary = Act(R.string.act_add_contact) { addContact(a, c) }
-                secondary = listOf(copy, share)
+                secondary = listOf(Act(R.string.copy) { copyText(a, shown) }, share)
             }
             QrPayloads.KIND_WIFI -> {
                 kindView.setText(R.string.kind_wifi)
@@ -132,50 +187,85 @@ object ResultSheet {
                     }
                     val lines = ArrayList<String>()
                     lines.add(sec + if (w.hidden) " · " + a.getString(R.string.wifi_hidden) else "")
-                    if (w.password.isNotEmpty()) lines.add(a.getString(R.string.wifi_password_line, w.password))
+                    // The password is masked on screen; Copy password is how the user reveals it.
+                    if (w.password.isNotEmpty()) lines.add(a.getString(R.string.wifi_password_line, "••••••••"))
                     extra.text = lines.joinToString("\n")
                     extra.visibility = android.view.View.VISIBLE
 
                     val copyName = Act(R.string.act_copy_name) { copyText(a, w.ssid) }
                     val copyPass = Act(R.string.act_copy_password) { copyText(a, w.password) }
-                    val canConnect = Build.VERSION.SDK_INT >= 29 && (w.mode == "OPEN" || w.mode == "WPA2" || w.mode == "WPA3")
+                    val passwordOk = QrPayloads.isWifiPasswordLengthOk(w.mode, w.password)
+                    val canConnect = Build.VERSION.SDK_INT >= 29 &&
+                        (w.mode == "OPEN" || w.mode == "WPA2" || w.mode == "WPA3") && passwordOk
                     if (canConnect) {
                         primary = Act(R.string.act_connect) { connectWifi(a, w) }
-                        secondary = if (w.password.isNotEmpty()) listOf(copyPass, copyName) else listOf(copyName)
+                        secondary = if (w.password.isNotEmpty()) listOf(copyPass, copyName, share)
+                        else listOf(copyName, share)
                     } else {
-                        if (w.mode == "WEP" || w.mode == "UNSUPPORTED") showWarn(warn, a.getString(R.string.wifi_unsupported))
+                        if (w.mode == "WEP" || w.mode == "UNSUPPORTED") {
+                            showWarn(warn, a.getString(R.string.wifi_unsupported))
+                        } else if (!passwordOk) {
+                            showWarn(warn, a.getString(R.string.wifi_password_short))
+                        }
                         if (w.password.isNotEmpty()) {
                             primary = copyPass
-                            secondary = listOf(copyName)
+                            secondary = listOf(copyName, share)
                         } else {
                             primary = copyName
-                            secondary = emptyList()
+                            secondary = listOf(share)
                         }
                     }
                 }
             }
-            else -> kindView.setText(R.string.kind_text)
+            else -> {
+                kindView.setText(R.string.kind_text)
+                primary = copy
+                secondary = listOf(Act(R.string.act_search_web) { searchWeb(a, text) }, share)
+            }
         }
 
         content.text = shown
+        // A long result can be tapped to expand it fully instead of stopping at 6 lines.
+        var expanded = false
+        content.setOnClickListener {
+            expanded = !expanded
+            content.maxLines = if (expanded) Int.MAX_VALUE else 6
+        }
         primaryBtn.setText(primary.label)
-        primaryBtn.setOnClickListener { dialog.dismiss(); primary.run() }
-
-        if (secondary.isEmpty()) {
-            row.visibility = android.view.View.GONE
-        } else {
-            sec1.setText(secondary[0].label)
-            sec1.setOnClickListener { dialog.dismiss(); secondary[0].run() }
-            if (secondary.size > 1) {
-                sec2.setText(secondary[1].label)
-                sec2.setOnClickListener { dialog.dismiss(); secondary[1].run() }
-            } else {
-                sec2.visibility = android.view.View.GONE
-                val lp = sec1.layoutParams as LinearLayout.LayoutParams
-                lp.weight = 2f
-                lp.marginEnd = 0
-                sec1.layoutParams = lp
+        var confirmed = false
+        primaryBtn.setOnClickListener {
+            if (needsConfirm && !confirmed) {
+                confirmed = true
+                primaryBtn.setText(R.string.act_open_anyway)
+                return@setOnClickListener
             }
+            dialog.dismiss()
+            primary.run()
+        }
+
+        fillRow(dialog, row, sec1, sec2, secondary.take(2))
+        fillRow(dialog, row2, sec3, sec4, secondary.drop(2))
+    }
+
+    /** One row of up to two secondary actions; a row with a single action stretches it full-width. */
+    private fun fillRow(dialog: Dialog, row: LinearLayout, b1: Button, b2: Button, acts: List<Act>) {
+        if (acts.isEmpty()) {
+            row.visibility = android.view.View.GONE
+            return
+        }
+        row.visibility = android.view.View.VISIBLE
+        b1.setText(acts[0].label)
+        b1.setOnClickListener { dialog.dismiss(); acts[0].run() }
+        if (acts.size > 1) {
+            b2.visibility = android.view.View.VISIBLE
+            b2.setText(acts[1].label)
+            b2.setOnClickListener { dialog.dismiss(); acts[1].run() }
+        } else {
+            b2.visibility = android.view.View.GONE
+            val lp = b1.layoutParams as LinearLayout.LayoutParams
+            lp.weight = 2f
+            lp.marginEnd = 0
+            b1.layoutParams = lp
         }
     }
 
@@ -194,6 +284,10 @@ object ResultSheet {
         } catch (_: SecurityException) {
             Ui.toast(a, R.string.cannot_open)
         }
+    }
+
+    private fun searchWeb(a: Activity, text: String) {
+        launch(a, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(text))))
     }
 
     fun copyText(ctx: Context, text: String) {
