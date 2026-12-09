@@ -127,7 +127,7 @@ jobs:
           echo "Signing certificate matches the latest published release."
 
       - name: Upload APK artifact
-        if: startsWith(github.ref, refs/tags/v)
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v5
         with:
           name: LiteQR-APK
@@ -137,7 +137,7 @@ jobs:
 
       # Non-tag builds are signed with the debug key, so the artifact says so.
       - name: Upload debug-signed APK artifact
-        if: ${{ !startsWith(github.ref, refs/tags/v) }}
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v5
         with:
           name: LiteQR-APK-debug
