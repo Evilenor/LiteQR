@@ -213,7 +213,10 @@ object QrPayloads {
      * network; [hidden] adds "H:true". An empty password always means an open network.
      */
     fun buildWifi(ssid: String, password: String, security: String, hidden: Boolean): String {
-        val sec = when (security.trim().uppercase(Locale.ROOT)) {
+        // An empty password is an open network, whatever security was asked for:
+        // a "WPA" network with no password cannot be connected to and confuses
+        // other scanners, even though this app reads it back as open.
+        val sec = if (password.isEmpty()) "nopass" else when (security.trim().uppercase(Locale.ROOT)) {
             "WPA3", "SAE", "WPA3-SAE" -> "WPA3"
             "WEP" -> "WEP"
             "NOPASS", "NONE", "OPEN" -> "nopass"
@@ -340,6 +343,19 @@ object QrPayloads {
         val number = rest.substringBefore(':')
         val body = if (rest.contains(':')) urlDecodePreservingPlus(rest.substringAfter(':')) else ""
         return Sms(number, body)
+    }
+
+    /** Builds an "smsto:number:body" payload. The body is optional; an empty number is not a message. */
+    fun buildSms(number: String, body: String): String? {
+        val n = cleanPhone(number)
+        if (n.isEmpty()) return null
+        return if (body.isBlank()) "smsto:$n" else "smsto:$n:${body.trim()}"
+    }
+
+    /** SMS numbers allow short codes (3-5 digits) as well as full phone numbers. */
+    fun isValidSmsNumber(raw: String): Boolean {
+        val n = cleanPhone(raw)
+        return n.matches(Regex("^\\+?[0-9]{3,15}$"))
     }
 
     // ---- phone / email (Create form) ----

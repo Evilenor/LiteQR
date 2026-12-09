@@ -104,6 +104,8 @@
     <string name="create_hint_url">example.com</string>
     <string name="create_hint_tel">Phone number</string>
     <string name="create_hint_mail">name@example.com</string>
+    <string name="create_hint_sms">Phone number</string>
+    <string name="create_hint_sms_body">Message (optional)</string>
     <string name="wifi_ssid_hint">Network name (SSID)</string>
     <string name="wifi_password_hint">Password (empty for an open network)</string>
     <string name="wifi_hidden_label">Hidden network</string>
@@ -149,5 +151,6 @@
         <item>Email</item>
         <item>Contact</item>
         <item>Location</item>
+        <item>SMS</item>
     </string-array>
 </resources>

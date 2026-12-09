@@ -209,6 +209,35 @@ class QrPayloadsTest {
     }
 
     @Test
+    fun wifiBuildWithEmptyPasswordIsOpen() {
+        assertEquals("WIFI:T:nopass;S:Cafe;;", QrPayloads.buildWifi("Cafe", ""))
+        assertEquals("WIFI:T:nopass;S:Cafe;;", QrPayloads.buildWifi("Cafe", "", "WPA", false))
+        val w = QrPayloads.parseWifi(QrPayloads.buildWifi("Cafe", ""))
+        assertNotNull(w)
+        assertEquals("OPEN", w!!.mode)
+        assertEquals("", w.password)
+    }
+
+    @Test
+    fun smsBuildRoundTrips() {
+        val text = QrPayloads.buildSms("+98 912 000 0000", "Hello there")
+        assertEquals("smsto:+989120000000:Hello there", text)
+        val sms = QrPayloads.parseSms(text!!)
+        assertEquals("+989120000000", sms.number)
+        assertEquals("Hello there", sms.body)
+        assertEquals("smsto:123", QrPayloads.buildSms("123", ""))
+        assertNull(QrPayloads.buildSms("   ", "hi"))
+    }
+
+    @Test
+    fun smsNumberAllowsShortCodes() {
+        assertTrue(QrPayloads.isValidSmsNumber("40404"))
+        assertTrue(QrPayloads.isValidSmsNumber("+98 912 000 0000"))
+        assertFalse(QrPayloads.isValidSmsNumber("abc"))
+        assertFalse(QrPayloads.isValidSmsNumber("12"))
+    }
+
+    @Test
     fun phoneAndEmailValidation() {
         assertTrue(QrPayloads.isValidPhone("+98 912 000 0000"))
         assertTrue(QrPayloads.isValidPhone("021-12345678"))

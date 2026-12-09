@@ -104,6 +104,8 @@
     <string name="create_hint_url">example.com</string>
     <string name="create_hint_tel">شماره تلفن</string>
     <string name="create_hint_mail">name@example.com</string>
+    <string name="create_hint_sms">شماره تلفن</string>
+    <string name="create_hint_sms_body">پیام (اختیاری)</string>
     <string name="wifi_ssid_hint">نام شبکه (SSID)</string>
     <string name="wifi_password_hint">رمز عبور (برای شبکه باز خالی بگذارید)</string>
     <string name="wifi_hidden_label">شبکه مخفی</string>
@@ -143,6 +145,7 @@
         <item>ایمیل</item>
         <item>مخاطب</item>
         <item>موقعیت</item>
+        <item>پیامک</item>
     </string-array>
     <string name="kind_product">بارکد کالا</string>
     <string name="act_search_web">جستجو در وب</string>

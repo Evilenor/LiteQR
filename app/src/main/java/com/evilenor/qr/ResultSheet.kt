@@ -23,7 +23,8 @@ import android.widget.TextView
 /** The bottom sheet shown for a scanned (or history) code: what it is, one clear main action, copy and share. */
 object ResultSheet {
 
-    private class Act(val label: Int, val run: () -> Unit)
+    // `run` is last so call sites can use a trailing lambda with `opensUrl = true`.
+    private class Act(val label: Int, val opensUrl: Boolean = false, val run: () -> Unit)
 
     fun show(activity: Activity, text: String, onDismiss: (() -> Unit)? = null) {
         if (activity.isFinishing || activity.isDestroyed) {
@@ -83,13 +84,13 @@ object ResultSheet {
                 // A bare domain ("example.com") opens as https://example.com.
                 val openUrl = QrPayloads.normalizeUrl(text) ?: text
                 val risk = QrPayloads.urlRisk(openUrl)
-                primary = Act(R.string.act_open_link) { launch(a, Intent(Intent.ACTION_VIEW, Uri.parse(openUrl))) }
-                val openWith = Act(R.string.act_open_with) {
+                primary = Act(R.string.act_open_link, opensUrl = true) { launch(a, Intent(Intent.ACTION_VIEW, Uri.parse(openUrl))) }
+                val openWith = Act(R.string.act_open_with, opensUrl = true) {
                     val view = Intent(Intent.ACTION_VIEW, Uri.parse(openUrl))
                     launch(a, Intent.createChooser(view, a.getString(R.string.act_open_with)))
                 }
                 secondary = if (risk == QrPayloads.URL_HTTP) {
-                    val openHttps = Act(R.string.act_open_https) {
+                    val openHttps = Act(R.string.act_open_https, opensUrl = true) {
                         val https = openUrl.replaceFirst("http", "https", ignoreCase = true)
                         launch(a, Intent(Intent.ACTION_VIEW, Uri.parse(https)))
                     }
@@ -233,33 +234,36 @@ object ResultSheet {
         }
         primaryBtn.setText(primary.label)
         var confirmed = false
-        primaryBtn.setOnClickListener {
-            if (needsConfirm && !confirmed) {
+        // A suspicious link needs a second, deliberate tap before it opens, on
+        // every button that would open it — not just the main one.
+        fun runAct(act: Act) {
+            if (needsConfirm && act.opensUrl && !confirmed) {
                 confirmed = true
                 primaryBtn.setText(R.string.act_open_anyway)
-                return@setOnClickListener
+                return
             }
             dialog.dismiss()
-            primary.run()
+            act.run()
         }
+        primaryBtn.setOnClickListener { runAct(primary) }
 
-        fillRow(dialog, row, sec1, sec2, secondary.take(2))
-        fillRow(dialog, row2, sec3, sec4, secondary.drop(2))
+        fillRow(dialog, row, sec1, sec2, secondary.take(2), ::runAct)
+        fillRow(dialog, row2, sec3, sec4, secondary.drop(2), ::runAct)
     }
 
     /** One row of up to two secondary actions; a row with a single action stretches it full-width. */
-    private fun fillRow(dialog: Dialog, row: LinearLayout, b1: Button, b2: Button, acts: List<Act>) {
+    private fun fillRow(dialog: Dialog, row: LinearLayout, b1: Button, b2: Button, acts: List<Act>, onAct: (Act) -> Unit) {
         if (acts.isEmpty()) {
             row.visibility = android.view.View.GONE
             return
         }
         row.visibility = android.view.View.VISIBLE
         b1.setText(acts[0].label)
-        b1.setOnClickListener { dialog.dismiss(); acts[0].run() }
+        b1.setOnClickListener { onAct(acts[0]) }
         if (acts.size > 1) {
             b2.visibility = android.view.View.VISIBLE
             b2.setText(acts[1].label)
-            b2.setOnClickListener { dialog.dismiss(); acts[1].run() }
+            b2.setOnClickListener { onAct(acts[1]) }
         } else {
             b2.visibility = android.view.View.GONE
             val lp = b1.layoutParams as LinearLayout.LayoutParams

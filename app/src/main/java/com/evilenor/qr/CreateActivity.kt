@@ -40,6 +40,7 @@ class CreateActivity : Activity() {
         const val T_EMAIL = 4
         const val T_CONTACT = 5
         const val T_GEO = 6
+        const val T_SMS = 7
         const val REQ_STORAGE = 31
         const val PREVIEW_PX = 720
         const val EXPORT_PX = 1024
@@ -59,6 +60,7 @@ class CreateActivity : Activity() {
     private lateinit var inEmail: EditText
     private lateinit var inLat: EditText
     private lateinit var inLng: EditText
+    private lateinit var inSmsBody: EditText
     private lateinit var qrImage: ImageView
     private lateinit var qrHint: TextView
     private lateinit var saveBtn: Button
@@ -90,12 +92,13 @@ class CreateActivity : Activity() {
         inEmail = findViewById(R.id.in_email)
         inLat = findViewById(R.id.in_lat)
         inLng = findViewById(R.id.in_lng)
+        inSmsBody = findViewById(R.id.in_sms_body)
         qrImage = findViewById(R.id.qr_image)
         qrHint = findViewById(R.id.qr_hint)
         saveBtn = findViewById(R.id.save_btn)
         shareBtn = findViewById(R.id.share_btn)
 
-        for (e in listOf(inMain, inSsid, inPass, inName, inPhone, inEmail, inLat, inLng)) e.addTextChangedListener(watcher)
+        for (e in listOf(inMain, inSsid, inPass, inName, inPhone, inEmail, inLat, inLng, inSmsBody)) e.addTextChangedListener(watcher)
 
         buildChips()
         saveBtn.setOnClickListener { save() }
@@ -148,7 +151,7 @@ class CreateActivity : Activity() {
         for ((i, c) in chips.withIndex()) c.isSelected = i == t
 
         val show = { v: View, on: Boolean -> v.visibility = if (on) View.VISIBLE else View.GONE }
-        show(inMain, t == T_TEXT || t == T_LINK || t == T_PHONE || t == T_EMAIL)
+        show(inMain, t == T_TEXT || t == T_LINK || t == T_PHONE || t == T_EMAIL || t == T_SMS)
         show(inSsid, t == T_WIFI)
         show(inPass, t == T_WIFI)
         show(inName, t == T_CONTACT)
@@ -156,16 +159,18 @@ class CreateActivity : Activity() {
         show(inEmail, t == T_CONTACT)
         show(inLat, t == T_GEO)
         show(inLng, t == T_GEO)
+        show(inSmsBody, t == T_SMS)
 
         when (t) {
             T_TEXT -> configMain(R.string.create_hint, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 3)
             T_LINK -> configMain(R.string.create_hint_url, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, 1)
             T_PHONE -> configMain(R.string.create_hint_tel, InputType.TYPE_CLASS_PHONE, 1)
             T_EMAIL -> configMain(R.string.create_hint_mail, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, 1)
+            T_SMS -> configMain(R.string.create_hint_sms, InputType.TYPE_CLASS_PHONE, 1)
         }
         // Spacing between the visible fields.
         val gap = Ui.dp(this, 10f)
-        for (e in listOf(inMain, inSsid, inPass, inName, inPhone, inEmail, inLat, inLng)) {
+        for (e in listOf(inMain, inSsid, inPass, inName, inPhone, inEmail, inLat, inLng, inSmsBody)) {
             val lp = e.layoutParams as LinearLayout.LayoutParams
             lp.topMargin = gap
             e.layoutParams = lp
@@ -191,41 +196,81 @@ class CreateActivity : Activity() {
 
     // ---- generate ----
 
-    private fun payload(): String? {
+    // Returns the payload plus, when the input is present but invalid, the
+    // string to show instead of the preview (null error = just empty so far).
+    private fun payload(): Pair<String?, Int?> {
         return when (type) {
-            T_TEXT -> inMain.text.toString().trim().ifEmpty { null }
-            T_LINK -> QrPayloads.normalizeUrl(inMain.text.toString())
+            T_TEXT -> inMain.text.toString().trim().ifEmpty { null } to null
+            T_LINK -> {
+                val raw = inMain.text.toString()
+                val url = QrPayloads.normalizeUrl(raw)
+                if (url != null) url to null
+                else if (raw.isBlank()) null to null
+                else null to R.string.create_invalid_url
+            }
             T_WIFI -> {
                 val ssid = inSsid.text.toString().trim()
-                if (ssid.isEmpty()) null else QrPayloads.buildWifi(ssid, inPass.text.toString())
+                val pass = inPass.text.toString()
+                when {
+                    ssid.isEmpty() -> null to null
+                    pass.isNotEmpty() && !QrPayloads.isWifiPasswordLengthOk("WPA", pass) ->
+                        null to R.string.create_wifi_password_length
+                    else -> QrPayloads.buildWifi(ssid, pass) to null
+                }
             }
             T_PHONE -> {
-                val n = inMain.text.toString().trim().replace(" ", "")
-                if (n.isEmpty()) null else "tel:$n"
+                val n = QrPayloads.cleanPhone(inMain.text.toString())
+                when {
+                    n.isEmpty() -> null to null
+                    !QrPayloads.isValidPhone(n) -> null to R.string.create_invalid_phone
+                    else -> "tel:$n" to null
+                }
             }
             T_EMAIL -> {
                 val m = inMain.text.toString().trim()
-                if (m.isEmpty()) null else "mailto:$m"
+                when {
+                    m.isEmpty() -> null to null
+                    !QrPayloads.isValidEmail(m) -> null to R.string.create_invalid_email
+                    else -> "mailto:$m" to null
+                }
+            }
+            T_SMS -> {
+                val n = inMain.text.toString()
+                when {
+                    QrPayloads.cleanPhone(n).isEmpty() -> null to null
+                    !QrPayloads.isValidSmsNumber(n) -> null to R.string.create_invalid_phone
+                    else -> QrPayloads.buildSms(n, inSmsBody.text.toString()) to null
+                }
             }
             T_CONTACT -> {
                 val n = inName.text.toString()
                 val p = inPhone.text.toString()
                 val e = inEmail.text.toString()
-                if (n.isBlank() && p.isBlank() && e.isBlank()) null else QrPayloads.buildVCard(n, p, e)
+                when {
+                    n.isBlank() && p.isBlank() && e.isBlank() -> null to null
+                    p.isNotBlank() && !QrPayloads.isValidPhone(p) -> null to R.string.create_invalid_phone
+                    e.isNotBlank() && !QrPayloads.isValidEmail(e) -> null to R.string.create_invalid_email
+                    else -> QrPayloads.buildVCard(n, p, e) to null
+                }
             }
-            T_GEO -> QrPayloads.buildGeo(inLat.text.toString(), inLng.text.toString())
-            else -> null
+            T_GEO -> {
+                val geo = QrPayloads.buildGeo(inLat.text.toString(), inLng.text.toString())
+                if (geo != null) geo to null
+                else if (inLat.text.isBlank() && inLng.text.isBlank()) null to null
+                else null to R.string.create_invalid
+            }
+            else -> null to null
         }
     }
 
     private fun generate() {
-        val text = payload()
+        val (text, error) = payload()
         val bmp = if (text == null) null else QrCodec.encode(text, PREVIEW_PX)
         if (bmp == null) {
             current = null
             qrImage.visibility = View.GONE
             qrHint.visibility = View.VISIBLE
-            qrHint.setText(if (text == null) R.string.create_preview_hint else R.string.create_too_long)
+            qrHint.setText(error ?: if (text == null) R.string.create_preview_hint else R.string.create_too_long)
         } else {
             current = text
             qrImage.setImageBitmap(bmp)
